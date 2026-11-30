@@ -34,7 +34,8 @@ const displayQuery = computed(() =>
     filters: mapStore.filteredValues,
     mapStyle: mapStore.selectedMapStyle,
     overlayLayers: mapStore.visibleOverlayLayers,
-    publicBuildingCategories: mapStore.selectedPublicBuildingCategories
+    publicBuildingCategories: mapStore.selectedPublicBuildingCategories,
+    networks: mapStore.selectedNetworks
   })
 )
 
