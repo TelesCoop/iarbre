@@ -1,12 +1,12 @@
-boto3==1.44.7
-certifi==2026.10.23
-coverage==7.17.3
+boto3==1.44.12
+certifi==2026.11.20
+coverage==7.17.5
 Django==5.2.17
-django-anymail[mailgun]==15.2
+django-anymail[mailgun]==15.3
 django-cors-headers==4.9.0
 django-extensions==4.1
 django-filter==26.2
-django-gisserver==2.6.0
+django-gisserver==2.7.0
 django-prometheus==2.5.0
 django-storages[s3]==1.14.6
 djangorestframework==3.18.3
@@ -17,7 +17,7 @@ geopandas==1.2.0
 getconf==1.11.1
 gunicorn==27.0.1
 humanize==4.17.0
-ipython==9.18.1
+ipython==9.19.1
 mapbox_vector_tile==2.2.0
 mercantile==1.2.1
 numpy==2.5.5
@@ -27,7 +27,7 @@ playwright==1.65.2
 protobuf==6.33.6
 psycopg2==2.9.13
 pyproj==3.8.0
-PyYAML==6.0.3
+PyYAML==6.0.4
 rasterio==1.5.2
 requests_oauthlib==2.0.0
 rollbar==1.5.0
