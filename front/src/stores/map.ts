@@ -2144,6 +2144,7 @@ export const useMapStore = defineStore("map", () => {
     showNetworksLayer,
     toggleNetworksLayer,
     selectedNetworks,
+    zoomInAtLeastTo,
     toggleNetwork,
     use3D,
     toggle3D,

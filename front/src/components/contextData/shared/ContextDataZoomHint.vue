@@ -9,6 +9,8 @@ interface ContextDataZoomHintProps {
   message: string
   targetZoom: number
   label?: string
+  /** Zoom on the current view instead of the last clicked point. */
+  keepCenter?: boolean
 }
 
 const props = withDefaults(defineProps<ContextDataZoomHintProps>(), {
@@ -22,7 +24,8 @@ const buttonLabel = computed(
 )
 const dataCy = computed(() => (props.direction === "in" ? "zoom-hint" : "zoom-out-hint"))
 
-const applyZoom = () => mapStore.zoomTo(props.targetZoom)
+const applyZoom = () =>
+  props.keepCenter ? mapStore.zoomInAtLeastTo(props.targetZoom) : mapStore.zoomTo(props.targetZoom)
 </script>
 
 <template>

@@ -304,6 +304,10 @@ button.vegestrate-category.is-selected {
   @apply text-white;
 }
 
+.layer-chip.active.layer-chip--zoomed-out {
+  @apply opacity-60;
+}
+
 @media (hover: hover) {
   .layer-chip.active:hover {
     background-color: var(--color-primary-600);

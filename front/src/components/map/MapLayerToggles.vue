@@ -8,7 +8,8 @@ import {
   NetworkToLabel,
   PublicBuildingCategoryToLabel
 } from "@/utils/enum"
-import { NETWORK_COLORS, PUBLIC_BUILDING_COLORS } from "@/utils/mapLayers"
+import { NETWORK_COLORS, NETWORKS_MIN_ZOOM, PUBLIC_BUILDING_COLORS } from "@/utils/mapLayers"
+import { PANORAMAX_ACTIVATION_ZOOM, PANORAMAX_SEQUENCES_MIN_ZOOM } from "@/utils/panoramax"
 import MapLayerFilterToggle from "@/components/map/MapLayerFilterToggle.vue"
 import IconPublicBuilding from "@/components/icons/IconPublicBuilding.vue"
 import IconNetwork from "@/components/icons/IconNetwork.vue"
@@ -62,15 +63,19 @@ const networkOptions = ALL_NETWORKS.map((network) => ({
       <IconBoundary class="layer-chip__icon" :size="14" />
       Communes
     </button>
-    <button
-      :class="['layer-chip', { active: mapStore.showPanoramaxLayer }]"
-      data-cy="panoramax-toggle"
-      type="button"
-      @click="mapStore.togglePanoramaxLayer()"
+    <MapLayerFilterToggle
+      :active="mapStore.showPanoramaxLayer"
+      :hint-target-zoom="PANORAMAX_ACTIVATION_ZOOM"
+      :min-zoom="PANORAMAX_SEQUENCES_MIN_ZOOM"
+      :zoom-hint="`Panoramax s'affiche à partir du zoom ${PANORAMAX_SEQUENCES_MIN_ZOOM}`"
+      label="Panoramax"
+      name="panoramax"
+      @toggle="mapStore.togglePanoramaxLayer()"
     >
-      <IconPanoramax class="layer-chip__icon" :size="14" />
-      Panoramax
-    </button>
+      <template #icon>
+        <IconPanoramax class="layer-chip__icon" :size="14" />
+      </template>
+    </MapLayerFilterToggle>
     <MapLayerFilterToggle
       :active="mapStore.showPublicBuildingsLayer"
       :options="publicBuildingOptions"
@@ -90,6 +95,8 @@ const networkOptions = ALL_NETWORKS.map((network) => ({
       :options="networkOptions"
       :selected="mapStore.selectedNetworks"
       label="Réseaux"
+      :min-zoom="NETWORKS_MIN_ZOOM"
+      :zoom-hint="`Les réseaux s'affichent à partir du zoom ${NETWORKS_MIN_ZOOM}`"
       name="networks"
       unfold-on-toggle
       options-label="réseaux affichés"

@@ -22,7 +22,7 @@ describe("MapLayerToggles", () => {
     cy.get('[data-cy="qpv-toggle"]').should("not.have.class", "active")
     cy.get('[data-cy="cadastre-toggle"]').should("not.have.class", "active")
     cy.get('[data-cy="boundary-toggle"]').should("not.have.class", "active")
-    cy.get('[data-cy="panoramax-toggle"]').should("not.have.class", "active")
+    cy.get('[data-cy="panoramax-toggle"]').parent().should("not.have.class", "active")
     cy.get('[data-cy="public-buildings-toggle"]').parent().should("not.have.class", "active")
     cy.get('[data-cy="networks-toggle"]').parent().should("not.have.class", "active")
   })
@@ -69,7 +69,7 @@ describe("MapLayerToggles", () => {
       const store = useMapStore()
       expect(store.showPanoramaxLayer).to.equal(true)
     })
-    cy.get('[data-cy="panoramax-toggle"]').should("have.class", "active")
+    cy.get('[data-cy="panoramax-toggle"]').parent().should("have.class", "active")
   })
 
   it("should toggle the public buildings layer when its chip is clicked", () => {
@@ -140,5 +140,43 @@ describe("MapLayerToggles", () => {
     cy.window().then(() => {
       expect(useMapStore().selectedNetworks).to.deep.equal(["gaz", "rcu"])
     })
+  })
+
+  it("should dim the networks chip and hint to zoom in below its minimum zoom", () => {
+    cy.get("[data-cy-root]").invoke("css", "padding-top", "300px")
+    cy.window().then(() => {
+      useMapStore().currentZoom = 12
+    })
+    cy.get('[data-cy="networks-toggle"]').click()
+
+    cy.get('[data-cy="networks-toggle"]').parent().should("have.class", "layer-chip--zoomed-out")
+    cy.get('[data-cy="networks-categories"] [data-cy="zoom-hint"]').should(
+      "contain.text",
+      "à partir du zoom 15"
+    )
+
+    cy.get('[data-cy="networks-categories-toggle"]').click()
+    cy.get('[data-cy="networks-zoom-hint"]').should("be.visible")
+
+    cy.window().then(() => {
+      useMapStore().currentZoom = 15
+    })
+    cy.get('[data-cy="networks-toggle"]')
+      .parent()
+      .should("not.have.class", "layer-chip--zoomed-out")
+    cy.get('[data-cy="networks-zoom-hint"]').should("not.exist")
+  })
+
+  it("should hint to zoom in when panoramax is on below its minimum zoom", () => {
+    cy.get("[data-cy-root]").invoke("css", "padding-top", "300px")
+    cy.window().then(() => {
+      useMapStore().currentZoom = 10
+    })
+    cy.get('[data-cy="panoramax-categories-toggle"]').should("not.exist")
+
+    cy.get('[data-cy="panoramax-toggle"]').click()
+
+    cy.get('[data-cy="panoramax-toggle"]').parent().should("have.class", "layer-chip--zoomed-out")
+    cy.get('[data-cy="panoramax-zoom-hint"]').should("contain.text", "à partir du zoom 13")
   })
 })
