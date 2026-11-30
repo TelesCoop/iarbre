@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import AppButton from "@/components/shared/AppButton.vue"
+import IconDownload from "@/components/icons/IconDownload.vue"
 import { useDashboardPdfExport } from "@/composables/useDashboardPdfExport"
 
 const { loading, exportToPdf } = useDashboardPdfExport()
@@ -18,20 +19,7 @@ const { loading, exportToPdf } = useDashboardPdfExport()
     </div>
     <AppButton variant="primary" size="lg" :disabled="loading" @click="exportToPdf">
       <template #icon-left>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          width="18"
-          height="18"
-        >
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
+        <IconDownload :size="18" />
       </template>
       Télécharger le rapport complet
     </AppButton>

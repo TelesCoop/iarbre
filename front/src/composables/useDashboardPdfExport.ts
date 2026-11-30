@@ -3,8 +3,6 @@ import { useDashboardStore } from "@/stores/dashboard"
 import { useToast } from "@/composables/useToast"
 import { exportDashboardPdf } from "@/services/pdfExportService"
 
-// Shared between every export button of the dashboard so that a second click
-// anywhere on the page does not start a second generation.
 const loading = ref(false)
 
 export function useDashboardPdfExport() {

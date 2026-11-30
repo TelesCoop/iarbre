@@ -64,7 +64,7 @@ const summarySources = [
           v-for="(card, index) in summaryCards"
           :key="card.label"
           v-reveal="index * 100"
-          class="summary-card flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-4 md:p-5 print:p-5"
+          class="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-4 md:p-5 transition-shadow duration-200 hover:shadow-md print:p-5 print:shadow-none"
         >
           <span
             class="text-xs font-semibold uppercase tracking-widest text-primary-500 print:text-[0.625rem]"
@@ -107,21 +107,3 @@ const summarySources = [
     </div>
   </section>
 </template>
-
-<style scoped>
-@reference "@/styles/main.css";
-
-.summary-card {
-  @apply transition-shadow duration-200;
-}
-
-.summary-card:hover {
-  @apply shadow-md;
-}
-
-@media print {
-  .summary-card {
-    @apply shadow-none;
-  }
-}
-</style>
