@@ -5,7 +5,8 @@ import {
   MapStyle,
   OverlayLayer,
   PublicBuildingCategory,
-  ALL_PUBLIC_BUILDING_CATEGORIES
+  ALL_PUBLIC_BUILDING_CATEGORIES,
+  Network
 } from "@/utils/enum"
 
 describe("parseMapDisplayState", () => {
@@ -96,6 +97,12 @@ describe("parseMapDisplayState", () => {
       PublicBuildingCategory.ENSEIGNEMENT,
       PublicBuildingCategory.SANTE
     ])
+  })
+
+  it("reads the known networks in the enum order", () => {
+    const state = parseMapDisplayState({ networks: "rcu,unknown,gaz" }, DataType.PLANTABILITY)
+
+    expect(state.networks).toEqual([Network.GAZ, Network.RCU])
   })
 })
 
@@ -194,5 +201,31 @@ describe("buildMapDisplayQuery", () => {
 
     expect(buildMapDisplayQuery(state)).toEqual({ layers: "public_buildings", buildings: "" })
     expect(parseMapDisplayState(buildMapDisplayQuery(state), DataType.PLANTABILITY)).toEqual(state)
+  })
+
+  it("writes the selected networks when the networks layer is visible", () => {
+    const state = {
+      filters: [],
+      mapStyle: MapStyle.OSM,
+      overlayLayers: [OverlayLayer.NETWORKS],
+      networks: [Network.RCU, Network.GAZ]
+    }
+
+    expect(buildMapDisplayQuery(state)).toEqual({ layers: "networks", networks: "gaz,rcu" })
+    expect(parseMapDisplayState(buildMapDisplayQuery(state), DataType.PLANTABILITY)).toEqual({
+      ...state,
+      networks: [Network.GAZ, Network.RCU]
+    })
+  })
+
+  it("omits the networks when the networks layer is hidden", () => {
+    expect(
+      buildMapDisplayQuery({
+        filters: [],
+        mapStyle: MapStyle.OSM,
+        overlayLayers: [],
+        networks: [Network.GAZ]
+      })
+    ).toEqual({})
   })
 })

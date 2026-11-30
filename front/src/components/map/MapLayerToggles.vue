@@ -1,11 +1,36 @@
 <script lang="ts" setup>
 import { useMapStore } from "@/stores/map"
+import {
+  ALL_NETWORKS,
+  ALL_PUBLIC_BUILDING_CATEGORIES,
+  NETWORKS_ACCURACY_WARNING,
+  NETWORKS_ATTRIBUTION_SOURCES,
+  NetworkToLabel,
+  PublicBuildingCategoryToLabel
+} from "@/utils/enum"
+import { NETWORK_COLORS, PUBLIC_BUILDING_COLORS } from "@/utils/mapLayers"
+import MapLayerFilterToggle from "@/components/map/MapLayerFilterToggle.vue"
+import IconPublicBuilding from "@/components/icons/IconPublicBuilding.vue"
+import IconNetwork from "@/components/icons/IconNetwork.vue"
+import IconWarning from "@/components/icons/IconWarning.vue"
 import IconBuilding from "@/components/icons/IconBuilding.vue"
 import IconMap from "@/components/icons/IconMap.vue"
 import IconBoundary from "@/components/icons/IconBoundary.vue"
 import IconPanoramax from "@/components/icons/IconPanoramax.vue"
 
 const mapStore = useMapStore()
+
+const publicBuildingOptions = ALL_PUBLIC_BUILDING_CATEGORIES.map((category) => ({
+  value: category,
+  label: PublicBuildingCategoryToLabel[category],
+  color: PUBLIC_BUILDING_COLORS[category]
+}))
+
+const networkOptions = ALL_NETWORKS.map((network) => ({
+  value: network,
+  label: NetworkToLabel[network],
+  color: NETWORK_COLORS[network]
+}))
 </script>
 
 <template>
@@ -46,7 +71,56 @@ const mapStore = useMapStore()
       <IconPanoramax class="layer-chip__icon" :size="14" />
       Panoramax
     </button>
-    <MapPublicBuildingsToggle />
+    <MapLayerFilterToggle
+      :active="mapStore.showPublicBuildingsLayer"
+      :options="publicBuildingOptions"
+      :selected="mapStore.selectedPublicBuildingCategories"
+      label="Bâtiments publics"
+      name="public-buildings"
+      options-label="catégories de bâtiments publics"
+      @toggle="mapStore.togglePublicBuildingsLayer()"
+      @toggle-option="mapStore.togglePublicBuildingCategory"
+    >
+      <template #icon>
+        <IconPublicBuilding class="layer-chip__icon" :size="14" />
+      </template>
+    </MapLayerFilterToggle>
+    <MapLayerFilterToggle
+      :active="mapStore.showNetworksLayer"
+      :options="networkOptions"
+      :selected="mapStore.selectedNetworks"
+      label="Réseaux"
+      name="networks"
+      unfold-on-toggle
+      options-label="réseaux affichés"
+      @toggle="mapStore.toggleNetworksLayer()"
+      @toggle-option="mapStore.toggleNetwork"
+    >
+      <template #icon>
+        <IconNetwork class="layer-chip__icon" :size="14" />
+      </template>
+      <template #footer>
+        <p
+          class="flex items-start gap-1.5 mt-2 pt-2 border-t border-gray-200 text-xs text-gray-600"
+        >
+          <IconWarning class="shrink-0 mt-0.5" :size="12" aria-hidden="true" />
+          {{ NETWORKS_ACCURACY_WARNING }}
+        </p>
+        <p class="mt-1 text-xs text-gray-500" data-cy="networks-sources">
+          Source :
+          <template v-for="(source, index) in NETWORKS_ATTRIBUTION_SOURCES" :key="source.url">
+            <template v-if="index > 0">, </template>
+            <a
+              :href="source.url"
+              class="text-primary-500"
+              rel="noopener noreferrer"
+              target="_blank"
+              >{{ source.label }}</a
+            >
+          </template>
+        </p>
+      </template>
+    </MapLayerFilterToggle>
   </div>
 </template>
 
