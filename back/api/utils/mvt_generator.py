@@ -101,7 +101,7 @@ class MVTGeneratorWorker:
 
     def _generate_tile_common(
         self, tile: mercantile.Tile, zoom: int
-    ) -> tuple[Polygon, tuple[float, float, float, float], float, str]:
+    ) -> tuple[Polygon, tuple[float, float, float, float]]:
         """
         Common setup for tile generation that's shared across different datatypes.
 
@@ -110,7 +110,7 @@ class MVTGeneratorWorker:
             zoom (int): The zoom level of the tile.
 
         Returns:
-            tuple: Contains tile_polygon, tile bounds (west, south, east, north), pixel_size and filename
+            tuple: Contains tile_polygon and tile bounds (west, south, east, north)
         """
 
         # Compute tile bounds
@@ -125,14 +125,11 @@ class MVTGeneratorWorker:
         )
         tile_polygon.srid = SRID_MAPLIBRE
 
-        filename = f"{self.geolevel}/{self.datatype}/{zoom}/{tile.x}/{tile.y}.mvt"
-
-        return tile_polygon, (west, south, east, north), filename
+        return tile_polygon, (west, south, east, north)
 
     def _save_mvt_data(
         self,
         mvt_data: bytes,
-        filename: str,
         tile: mercantile.Tile,
         zoom: int,
     ) -> None:
@@ -141,7 +138,6 @@ class MVTGeneratorWorker:
 
         Args:
             mvt_data (bytes): The encoded MVT
-            filename (str): The filename to save the MVT to
             tile (mercantile.Tile): The tile object
             zoom (int): The zoom level
 
@@ -156,7 +152,9 @@ class MVTGeneratorWorker:
             tile_y=tile.y,
         )
 
-        mvt_tile.save_mvt(mvt_data, filename)
+        mvt_tile.save_mvt(
+            mvt_data, f"{self.geolevel}/{self.datatype}/{zoom}/{tile.x}/{tile.y}.mvt"
+        )
 
     def _compute_tile_side_length(self, tile_geom):
         coords = list(tile_geom.coords[0])
@@ -178,7 +176,7 @@ class MVTGeneratorWorker:
             None
         """
         # Get common tile data for MapLibre
-        tile_polygon, bounds, filename = self._generate_tile_common(tile, zoom)
+        tile_polygon, bounds = self._generate_tile_common(tile, zoom)
 
         side_length = self._compute_tile_side_length(self.queryset.first().geometry)
 
@@ -241,7 +239,7 @@ class MVTGeneratorWorker:
         mvt_data = mapbox_vector_tile.encode(
             transformed_geometries, quantize_bounds=bounds
         )
-        self._save_mvt_data(mvt_data, filename, tile, zoom)
+        self._save_mvt_data(mvt_data, tile, zoom)
 
     def _compute_mvt_features(
         self, queryset, mvt_polygon, grid_size, all_features, side_length, tile, zoom
@@ -502,7 +500,7 @@ class MVTGeneratorWorker:
         Reference:
         https://makina-corpus.com/django/generer-des-tuiles-vectorielles-sur-mesure-avec-django
         """
-        tile_polygon, bounds, _ = self._generate_tile_common(tile, zoom)
+        tile_polygon, bounds = self._generate_tile_common(tile, zoom)
         tolerance = self.pixel_length(zoom)
         features = [
             {
@@ -535,8 +533,7 @@ class MVTGeneratorWorker:
         if mvt_data is None:
             logger.error(f"SKIPPED: No data for tile ({tile.x}, {tile.y}, {zoom})")
             return
-        _, _, filename = self._generate_tile_common(tile, zoom)
-        self._save_mvt_data(mvt_data, filename, tile, zoom)
+        self._save_mvt_data(mvt_data, tile, zoom)
 
     @staticmethod
     def pixel_length(zoom):

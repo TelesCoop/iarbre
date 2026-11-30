@@ -8,7 +8,7 @@ from django.core.files.base import ContentFile
 from django.contrib.gis.geos import Point, Polygon
 from django.urls import reverse
 
-from api.constants import NETWORKS_MIN_ZOOM
+from api.constants import NETWORKS_MAX_ZOOM, NETWORKS_MIN_ZOOM
 from iarbre_data.data_config import NETWORKS
 from iarbre_data.settings import SRID_DB
 from iarbre_data.models import Data, MVTTile, Tile, Lcz, Vulnerability
@@ -327,9 +327,15 @@ class NetworksTileViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b"")
 
-    def test_below_min_zoom_returns_404(self):
-        parent = mercantile.parent(self.tile, zoom=NETWORKS_MIN_ZOOM - 1)
-
-        response = self._get(parent.z, parent.x, parent.y)
-
-        self.assertEqual(response.status_code, 404)
+    def test_tiles_out_of_range_return_404(self):
+        below = mercantile.parent(self.tile, zoom=NETWORKS_MIN_ZOOM - 1)
+        above = mercantile.children(self.tile, zoom=NETWORKS_MAX_ZOOM + 1)[0]
+        out_of_grid = 2**NETWORKS_MIN_ZOOM
+        for z, x, y in [
+            (below.z, below.x, below.y),
+            (above.z, above.x, above.y),
+            (NETWORKS_MIN_ZOOM, out_of_grid, 0),
+            (NETWORKS_MIN_ZOOM, 0, out_of_grid),
+        ]:
+            with self.subTest(z=z, x=x, y=y):
+                self.assertEqual(self._get(z, x, y).status_code, 404)

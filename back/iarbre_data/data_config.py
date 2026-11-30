@@ -47,6 +47,7 @@ NETWORKS = {
     "enedis_bt": "Rsx souterrains ERDF",
     "rcu": "Réseau de chaleur urbain",
 }
+NETWORK_KEY_BY_FACTOR = {factor: key for key, factor in NETWORKS.items()}
 
 META_FACTORS_MAPPING = {
     "Réseaux et infrastructures": [

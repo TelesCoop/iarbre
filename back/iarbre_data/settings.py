@@ -380,12 +380,13 @@ CACHES = {
     },
     # Dedicated cache for the networks MVT built on the fly.
     # Sized for every tile from zoom 15 to 17 over the networks extent (34 689),
-    # the front overzooms above 17. Cleared when the networks are re-imported.
+    # the front overzooms above 17. cache_page stores two entries per tile.
+    # Not cleared on deploy: delete LOCATION after re-importing the networks.
     "networks": {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
         "LOCATION": "/var/tmp/django_cache_networks",
         "OPTIONS": {
-            "MAX_ENTRIES": 35000,
+            "MAX_ENTRIES": 70000,
             "CULL_FREQUENCY": 4,
         },
         "TIMEOUT": 60 * 60 * 24 * 30 * 6,

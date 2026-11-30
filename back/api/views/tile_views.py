@@ -12,9 +12,8 @@ from django.contrib.postgres.aggregates import ArrayAgg
 import mercantile
 
 from api.utils.mvt_generator import MVTGeneratorWorker
-from iarbre_data.data_config import NETWORKS
 from iarbre_data.models import (
-    Data,
+    Network,
     MVTTile,
     Tile,
     Lcz,
@@ -36,10 +35,10 @@ from api.serializers.serializers import (
 )
 from api.constants import (
     INDICE_ROUNDING_DECIMALS,
+    NETWORKS_MAX_ZOOM,
     NETWORKS_MIN_ZOOM,
     DataType,
     FrontendDataType,
-    GeoLevel,
 )
 from api.utils.polygon import parse_and_validate_polygon
 
@@ -84,19 +83,19 @@ class TileView(generics.RetrieveAPIView):
 
 
 class NetworksTileView(APIView):
-    """Networks buffers as MVT, built on the fly from ``Data``.
+    """Networks buffers as MVT, built on the fly from ``Network``.
+
+    Only zooms requested by the front are served, so that the cache stays bounded.
 
     Example: GET /api/tiles/networks/16/33470/23360.mvt
     """
 
     @method_decorator(cache_page(60 * 60 * 24 * 30 * 6, cache="networks"))
     def get(self, request, z, x, y):
-        if z < NETWORKS_MIN_ZOOM:
+        if not NETWORKS_MIN_ZOOM <= z <= NETWORKS_MAX_ZOOM or max(x, y) >= 2**z:
             raise Http404
         worker = MVTGeneratorWorker(
-            Data.objects.filter(factor__in=NETWORKS.values()),
-            geolevel=GeoLevel.NETWORKS,
-            datatype=DataType.NETWORKS,
+            Network.objects.all(), geolevel="networks", datatype="networks"
         )
         mvt_data = worker.build_tile(mercantile.Tile(x, y, z), z)
         return HttpResponse(mvt_data or b"", content_type="application/x-protobuf")
