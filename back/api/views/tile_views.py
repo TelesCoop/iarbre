@@ -9,7 +9,12 @@ from django.http import HttpResponse, Http404
 from django.db.models import Avg, Count, Q
 from django.contrib.postgres.aggregates import ArrayAgg
 
+import mercantile
+
+from api.utils.mvt_generator import MVTGeneratorWorker
+from iarbre_data.data_config import NETWORKS
 from iarbre_data.models import (
+    Data,
     MVTTile,
     Tile,
     Lcz,
@@ -31,8 +36,10 @@ from api.serializers.serializers import (
 )
 from api.constants import (
     INDICE_ROUNDING_DECIMALS,
+    NETWORKS_MIN_ZOOM,
     DataType,
     FrontendDataType,
+    GeoLevel,
 )
 from api.utils.polygon import parse_and_validate_polygon
 
@@ -74,6 +81,25 @@ class TileView(generics.RetrieveAPIView):
         except MVTTile.DoesNotExist:
             logger.warning("MVTTile not found: %s", self.kwargs)
             raise Http404
+
+
+class NetworksTileView(APIView):
+    """Networks buffers as MVT, built on the fly from ``Data``.
+
+    Example: GET /api/tiles/networks/16/33470/23360.mvt
+    """
+
+    @method_decorator(cache_page(60 * 60 * 24 * 30 * 6, cache="networks"))
+    def get(self, request, z, x, y):
+        if z < NETWORKS_MIN_ZOOM:
+            raise Http404
+        worker = MVTGeneratorWorker(
+            Data.objects.filter(factor__in=NETWORKS.values()),
+            geolevel=GeoLevel.NETWORKS,
+            datatype=DataType.NETWORKS,
+        )
+        mvt_data = worker.build_tile(mercantile.Tile(x, y, z), z)
+        return HttpResponse(mvt_data or b"", content_type="application/x-protobuf")
 
 
 class TileDetailsView(generics.RetrieveAPIView):

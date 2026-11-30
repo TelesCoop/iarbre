@@ -15,6 +15,7 @@ class GeoLevel(TextChoices):
         "biosphere_functional_integrity",
         "Biosphere Functional Integrity",
     )
+    NETWORKS = "networks", "Networks"
 
 
 class DataType(TextChoices):
@@ -28,6 +29,7 @@ class DataType(TextChoices):
     )
     LIDAR = "vegetation", "Vegetation"
     VEGESTRATE = "vegestrate", "Vegestrate"
+    NETWORKS = "networks", "Networks"
 
 
 class FrontendDataType(TextChoices):
@@ -45,6 +47,7 @@ class FrontendDataType(TextChoices):
 
 PET_RASTERS: dict[int, str] = {2020: "PET_index_2020", 2090: "PET_index_1m_2090"}
 SHADOW_RASTER = "Shadow"
+NETWORKS_MIN_ZOOM = 15
 
 
 # Score ranges for different data types

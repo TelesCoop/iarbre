@@ -14,7 +14,7 @@ from django.db import connection
 import gc
 import geopandas as gpd
 import numpy as np
-from django.contrib.gis.db.models.functions import Intersection
+from django.contrib.gis.db.models.functions import Intersection, Transform
 from django.contrib.gis.geos import Polygon, GEOSGeometry
 from django.db.models import QuerySet, Model
 from shapely.geometry import shape, Polygon as ShapelyPolygon, box
@@ -131,18 +131,16 @@ class MVTGeneratorWorker:
 
     def _save_mvt_data(
         self,
-        transformed_geometries: Dict[str, list],
-        bounds: tuple[float, float, float, float],
+        mvt_data: bytes,
         filename: str,
         tile: mercantile.Tile,
         zoom: int,
     ) -> None:
         """
-        Encode and save MVT data.
+        Save encoded MVT data.
 
         Args:
-            transformed_geometries (Dict[str, list]): The geometries to encode
-            bounds (tuple[float, float, float, float]): The bounds to use for quantization (west, south, east, north)
+            mvt_data (bytes): The encoded MVT
             filename (str): The filename to save the MVT to
             tile (mercantile.Tile): The tile object
             zoom (int): The zoom level
@@ -150,11 +148,6 @@ class MVTGeneratorWorker:
         Returns:
             None
         """
-        west, south, east, north = bounds
-        mvt_data = mapbox_vector_tile.encode(
-            transformed_geometries, quantize_bounds=(west, south, east, north)
-        )
-
         mvt_tile = MVTTile(
             geolevel=self.geolevel,
             datatype=self.datatype,
@@ -245,8 +238,10 @@ class MVTGeneratorWorker:
             "name": f"{self.geolevel}--{self.datatype}",
             "features": all_features,
         }
-        # Save the MVT data
-        self._save_mvt_data(transformed_geometries, bounds, filename, tile, zoom)
+        mvt_data = mapbox_vector_tile.encode(
+            transformed_geometries, quantize_bounds=bounds
+        )
+        self._save_mvt_data(mvt_data, filename, tile, zoom)
 
     def _compute_mvt_features(
         self, queryset, mvt_polygon, grid_size, all_features, side_length, tile, zoom
@@ -474,9 +469,60 @@ class MVTGeneratorWorker:
             )
         return all_features
 
+    def _clipped_queryset(self, tile_polygon: Polygon) -> QuerySet:
+        """Filter the queryset on the tile and annotate its clipped geometry in SRID_MAPLIBRE.
+
+        Models without ``map_geometry`` (such as ``Data``) are filtered and clipped on
+        their ``geometry`` field in its own SRID, then only the clipped pieces are transformed.
+        """
+        model = self.queryset.model
+        field_name = "map_geometry" if hasattr(model, "map_geometry") else "geometry"
+        srid = model._meta.get_field(field_name).srid
+        polygon = tile_polygon.transform(srid, clone=True)
+        clipped = Intersection(field_name, polygon)
+        if srid != SRID_MAPLIBRE:
+            clipped = Transform(clipped, SRID_MAPLIBRE)
+        return (
+            self.queryset.filter(**{f"{field_name}__intersects": polygon})
+            .defer(field_name)
+            .annotate(clipped_geometry=clipped)
+        )
+
+    def build_tile(self, tile: mercantile.Tile, zoom: int) -> bytes | None:
+        """
+        Encode the MVT of a tile.
+
+        Args:
+            tile (mercantile.Tile): The tile to generate the MVT for.
+            zoom (int): The zoom level of the tile.
+
+        Returns:
+            bytes | None: The encoded MVT, None when no geometry intersects the tile.
+
+        Reference:
+        https://makina-corpus.com/django/generer-des-tuiles-vectorielles-sur-mesure-avec-django
+        """
+        tile_polygon, bounds, _ = self._generate_tile_common(tile, zoom)
+        tolerance = self.pixel_length(zoom)
+        features = [
+            {
+                "geometry": shape(json.loads(obj.clipped_geometry.make_valid().geojson))
+                .simplify(tolerance, preserve_topology=True)
+                .wkt,
+                "properties": obj.get_layer_properties(),
+            }
+            for obj in self._clipped_queryset(tile_polygon).iterator()
+        ]
+        if not features:
+            return None
+        return mapbox_vector_tile.encode(
+            {"name": f"{self.geolevel}--{self.datatype}", "features": features},
+            quantize_bounds=bounds,
+        )
+
     def _generate_tile_for_zoom(self, tile: mercantile.Tile, zoom: int) -> None:
         """
-        Generate an individual MVT tile for the given tile and zoom level.
+        Generate and save an individual MVT tile for the given tile and zoom level.
 
         Args:
             tile (mercantile.Tile): The tile to generate the MVT for.
@@ -484,93 +530,13 @@ class MVTGeneratorWorker:
 
         Returns:
             None
-
-        Reference:
-        https://makina-corpus.com/django/generer-des-tuiles-vectorielles-sur-mesure-avec-django
         """
-        # Get common tile data
-        tile_polygon, bounds, filename = self._generate_tile_common(tile, zoom)
-        # Filter queryset to tile extent and then clip it
-        clipped_queryset = self.queryset.filter(
-            map_geometry__intersects=tile_polygon
-        ).annotate(clipped_geometry=Intersection("map_geometry", tile_polygon))
-
-        if not clipped_queryset.exists():
+        mvt_data = self.build_tile(tile, zoom)
+        if mvt_data is None:
             logger.error(f"SKIPPED: No data for tile ({tile.x}, {tile.y}, {zoom})")
             return
-
-        if False:  # zoom <= ZOOM_AGGREGATE_BREAKPOINT:
-            gdf = load_geodataframe_from_db(
-                clipped_queryset,
-                [
-                    "id",
-                    "map_geometry",
-                    "indice",  #  todo make it general
-                ],
-            )
-            west, south, east, north = tile_polygon.extent
-            mvt_polygon = ShapelyPolygon.from_bounds(west, south, east, north)
-            mvt_gdf = gpd.GeoDataFrame(geometry=[mvt_polygon], crs=SRID_MAPLIBRE)
-            df_clipped = gpd.clip(gdf, mvt_gdf)
-
-            side_length = self._compute_tile_side_length(tile_polygon)
-
-            grid_size = ZOOM_TO_GRID_SIZE.get(zoom, side_length)
-
-            grid = self.create_grid(df_clipped, grid_size)
-            # grid = gpd.clip(grid, df_clipped)
-
-            spatial_join = gpd.sjoin(
-                df_clipped, grid, how="left", predicate="intersects"
-            )
-            aggregated = (
-                spatial_join.groupby("grid_id").agg({"indice": "mean"}).reset_index()
-            )
-            df_clipped = grid.merge(aggregated, on="grid_id", how="left")
-            df_clipped = df_clipped.rename(columns={"indice_mean": "indice"})
-            # except Exception as e:
-            #     print(e)
-            #     return
-            try:
-                transformed_geometries = {
-                    "name": f"{self.geolevel}--{self.datatype}",
-                    "features": [],
-                }
-                for grid_cell in df_clipped.itertuples():
-                    # print(grid_cell)
-                    # print(grid_cell.geometry)
-                    # polygon = grid_cell.geometry.exterior
-                    # print(polygon)
-                    # transformed_geometries.[]
-                    transformed_geometries["features"].append(
-                        {
-                            "geometry": grid_cell.geometry.wkt,
-                            "properties": {"indice": grid_cell.indice},
-                        }
-                    )
-            except Exception as e:
-                print(e)
-            return
-
-        tolerance = self.pixel_length(zoom)
-        transformed_geometries = {
-            "name": f"{self.geolevel}--{self.datatype}",
-            "features": [],
-        }
-        for obj in clipped_queryset.iterator():
-            properties = obj.get_layer_properties()
-            clipped_geom = shape(
-                json.loads(obj.clipped_geometry.make_valid().geojson)
-            ).simplify(tolerance, preserve_topology=True)
-            transformed_geometries["features"].append(
-                {
-                    "geometry": clipped_geom.wkt,
-                    "properties": properties,
-                }
-            )
-
-        # Save the MVT data
-        self._save_mvt_data(transformed_geometries, bounds, filename, tile, zoom)
+        _, _, filename = self._generate_tile_common(tile, zoom)
+        self._save_mvt_data(mvt_data, filename, tile, zoom)
 
     @staticmethod
     def pixel_length(zoom):
