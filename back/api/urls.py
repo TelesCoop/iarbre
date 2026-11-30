@@ -1,7 +1,11 @@
 from django.urls import path, include
 from rest_framework import routers
 
-from .views.tile_views import TileDetailsView, ScoresInPolygonView
+from .views.tile_views import (
+    TileDetailsView,
+    ScoresInPolygonView,
+    NetworksTileView,
+)
 from .views.dashboard_views import (
     DashboardView,
     DashboardPolygonView,
@@ -56,6 +60,11 @@ urlpatterns = [
         "tiles/vegetation-height/<int:z>/<int:x>/<int:y>.png",
         VegetationHeightTileView.as_view(),
         name="vegetation-height-tile",
+    ),
+    path(
+        "tiles/networks/<int:z>/<int:x>/<int:y>.mvt",
+        NetworksTileView.as_view(),
+        name="networks-tile",
     ),
     path(
         "tiles/pet/<int:z>/<int:x>/<int:y>.png",
