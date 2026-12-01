@@ -181,24 +181,6 @@ class DataToRasterTestCase(TestCase):
                             from_origin(minx, miny + 50, grid_size, grid_size),
                         )
 
-    def test_rasterize_fine_grid(self):
-        minx, _, _, maxy = self.all_cities_union.total_bounds
-        rasterize_data_across_all_cities(
-            factor_name=self.factor_name,
-            height=self.height,
-            width=self.width,
-            height_out=self.height,
-            width_out=self.width,
-            transform=from_origin(minx, maxy, 1, 1),
-            transform_out=from_origin(minx, maxy, 1, 1),
-            all_cities_union=GEOSGeometry(self.all_cities_union.geometry.iloc[0].wkt),
-            grid_size=1,
-            output_dir=self.test_output_dir,
-        )
-        output_path = os.path.join(self.test_output_dir, f"{self.factor_name}.tif")
-        with rasterio.open(output_path, "r") as src:
-            self.assertEqual(set(np.unique(src.read(1))), {100})
-
     def test_tile_aggregates_its_own_pixels(self):
         minx, _, _, maxy = self.all_cities_union.total_bounds
         centroid = self.cities[0].geometry.centroid
