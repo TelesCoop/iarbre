@@ -76,6 +76,13 @@ FINE_GRID_FACTORS = {
     },
 }
 
+NETWORKS = {
+    "gaz": "Rsx gaz",
+    "enedis_bt": "Rsx souterrains ERDF",
+    "rcu": "Réseau de chaleur urbain",
+}
+NETWORK_KEY_BY_FACTOR = {factor: key for key, factor in NETWORKS.items()}
+
 META_FACTORS_MAPPING = {
     "Réseaux et infrastructures": [
         "Assainissement",
@@ -305,7 +312,7 @@ URL_FILES = [
         "name": "Réseaux gaz",
         "uncertainty": 1,
         "url": "https://opendata.agenceore.fr/data-fair/api/v1/datasets/infrastructures-reseau-gaz/lines",
-        "actions": [{"buffer_size": 2, "union": True}],
+        "actions": [{"buffer_size": 2, "union": True, "subdivide": 256}],
         "scripts": ["gaz.py"],
         "factors": ["Rsx gaz"],
         "output_type": "LINESTRING",
@@ -314,7 +321,7 @@ URL_FILES = [
         "name": "Réseaux souterrains Enedis",
         "uncertainty": None,
         "url": "https://opendata.agenceore.fr/data-fair/api/v1/datasets/reseau-souterrain-basse-tension-bt/lines",
-        "actions": [{"buffer_size": 2, "union": True}],
+        "actions": [{"buffer_size": 2, "union": True, "subdivide": 256}],
         "scripts": ["souterrain_enedis.py"],
         "factors": ["Rsx souterrains ERDF"],
         "output_type": "LINESTRING",
@@ -539,7 +546,7 @@ URL_FILES = [
         "typename=metropole-de-lyon:nrj_energie.rcu_canalisation&"
         "outputFormat=GML3&SRSNAME=EPSG:2154&startIndex=0&sortBy=gid",
         "layer_name": "nrj_energie.rcu_canalisation",
-        "actions": [{"buffer_size": 2, "union": True}],
+        "actions": [{"buffer_size": 2, "union": True, "subdivide": 256}],
         "scripts": ["rsx_chaleur.py"],
         "factors": ["Réseau de chaleur urbain"],
         "output_type": "LINESTRING",

@@ -1,6 +1,7 @@
 import {
   type DataType,
   type MapStyle,
+  type Network,
   type OverlayLayer,
   type PublicBuildingCategory
 } from "@/utils/enum"
@@ -19,6 +20,8 @@ export interface MapDisplayState {
   overlayLayers: OverlayLayer[]
   /** Public building categories shown, all of them when undefined. */
   publicBuildingCategories?: PublicBuildingCategory[]
+  /** Networks shown, all of them when undefined. */
+  networks?: Network[]
 }
 
 export interface Feedback {

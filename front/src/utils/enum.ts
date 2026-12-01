@@ -29,7 +29,8 @@ export enum OverlayLayer {
   CADASTRE = "cadastre",
   BOUNDARY = "boundary",
   PANORAMAX = "panoramax",
-  PUBLIC_BUILDINGS = "public_buildings"
+  PUBLIC_BUILDINGS = "public_buildings",
+  NETWORKS = "networks"
 }
 
 export enum PublicBuildingCategory {
@@ -49,6 +50,27 @@ export const PublicBuildingCategoryToLabel: Record<PublicBuildingCategory, strin
   [PublicBuildingCategory.ADMINISTRATIF]: "Administratif",
   [PublicBuildingCategory.CULTURE]: "Culture et loisirs"
 }
+
+export enum Network {
+  GAZ = "gaz",
+  ENEDIS_BT = "enedis_bt",
+  RCU = "rcu"
+}
+
+export const ALL_NETWORKS = Object.values(Network)
+
+export const NetworkToLabel: Record<Network, string> = {
+  [Network.GAZ]: "Gaz",
+  [Network.ENEDIS_BT]: "Électricité basse tension",
+  [Network.RCU]: "Réseau de chaleur urbain"
+}
+
+export const NETWORKS_ACCURACY_WARNING = "Positions indicatives, ne remplace pas une DT-DICT"
+
+export const NETWORKS_ATTRIBUTION_SOURCES: AttributionSource[] = [
+  { label: "ORE", url: "https://opendata.agenceore.fr" },
+  { label: "Grand Lyon", url: "https://data.grandlyon.com" }
+]
 
 export enum SelectionMode {
   POINT = "point",
@@ -71,7 +93,7 @@ export const DataTypeToLabel: Record<DataType, string> = {
   [DataType.CLIMATE_ZONE]: "Zones climatiques locales (ZCL)",
   [DataType.VULNERABILITY]: "Vulnérabilité à la chaleur",
   [DataType.PLANTABILITY_VULNERABILITY]: "Croisement plantabilité et chaleur",
-  [DataType.VEGESTRATE]: "Inventaire des strates végétales",
+  [DataType.VEGESTRATE]: "Inventaire des strates végétales (Végéstrate)",
   [DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY]: "Intégrité fonctionnelle de la biosphère",
   [DataType.PET]: "Confort thermique dans la rue",
   [DataType.SHADOW]: "Ombre dans la rue",
