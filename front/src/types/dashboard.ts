@@ -56,8 +56,15 @@ export interface DashboardBiosphere {
   distribution: Record<string, number>
 }
 
+export interface DashboardCityOption {
+  code: string
+  name: string
+}
+
 export interface DashboardData {
   city: DashboardCity | null
+  /** Every city of the metropole, for the scale selector */
+  cities: DashboardCityOption[]
   areaKm2: number
   plantability: DashboardPlantability
   vulnerability: DashboardVulnerability

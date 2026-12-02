@@ -20,9 +20,15 @@ export const useDashboardStore = defineStore("dashboard", () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  const selectedCity = computed(() => {
-    if (!selectedCityCode.value) return null
-    return cities.value.find((c) => c.code === selectedCityCode.value) ?? null
+  const selectedCity = computed<CityOption | null>(() => {
+    const code = selectedCityCode.value
+    if (!code) return null
+    const fromList = cities.value.find((c) => c.code === code)
+    if (fromList) return fromList
+    // The list may not be loaded yet (page opened directly on a city): the
+    // dashboard payload itself names the city.
+    const fromData = dashboardData.value?.city
+    return fromData && fromData.code === code ? { code: fromData.code, name: fromData.name } : null
   })
 
   const hasZone = computed(() => zoneStore.drawnGeometry !== null)
@@ -59,7 +65,12 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
       dashboardData.value = result.data ?? null
 
-      if (!isZone && result.data && cities.value.length === 0) {
+      if (result.data?.cities?.length) {
+        cities.value = result.data.cities
+          .map((c) => ({ code: c.code, name: c.name }))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      } else if (!isZone && result.data && cities.value.length === 0) {
+        // Older payloads without `cities`: the metropole divisions are the cities.
         const divisions = result.data.plantability.distributionByDivision
         cities.value = divisions
           .map((d) => ({ code: d.code, name: d.name }))

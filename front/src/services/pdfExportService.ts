@@ -1,11 +1,28 @@
 import { getFullBaseApiUrl } from "@/api"
+import type { ZonePolygon } from "@/stores/zone"
 
-export async function fetchExportScope(token: string): Promise<Record<string, unknown> | null> {
+export interface ExportScope {
+  scale: "metropole" | "commune" | "zone"
+  cityCode: string | null
+  geometry: ZonePolygon | null
+}
+
+/**
+ * Scope stored by the export endpoint for the print page. The API renders
+ * keys in camelCase, so the `city_code` sent at export time comes back as
+ * `cityCode`.
+ */
+export async function fetchExportScope(token: string): Promise<ExportScope | null> {
   const res = await fetch(`${getFullBaseApiUrl()}/dashboard/export-scope/${token}/`, {
     credentials: "include"
   })
   if (!res.ok) return null
-  return res.json()
+  const stored = (await res.json()) as Record<string, unknown>
+  return {
+    scale: (stored.scale as ExportScope["scale"]) ?? "metropole",
+    cityCode: (stored.cityCode as string | undefined) ?? null,
+    geometry: (stored.geometry as ZonePolygon | undefined) ?? null
+  }
 }
 
 export async function exportDashboardPdf(

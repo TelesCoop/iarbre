@@ -27,13 +27,7 @@ async function initPrintScope() {
 
   if (token) {
     const stored = await fetchExportScope(token)
-    if (stored) {
-      scope = {
-        scale: (stored.scale as typeof scope.scale) ?? "metropole",
-        cityCode: (stored.city_code as string) ?? null,
-        geometry: (stored.geometry as ZonePolygon) ?? null
-      }
-    }
+    if (stored) scope = stored
   } else if (route.query.city_code) {
     scope = { scale: "commune", cityCode: route.query.city_code as string }
   }

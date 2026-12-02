@@ -7,6 +7,11 @@ class DashboardCitySerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+class DashboardCityOptionSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+
+
 class DashboardPlantabilityDivisionSerializer(serializers.Serializer):
     code = serializers.CharField()
     name = serializers.CharField()
@@ -61,6 +66,7 @@ class DashboardBiosphereSerializer(serializers.Serializer):
 
 class DashboardSerializer(serializers.Serializer):
     city = DashboardCitySerializer(allow_null=True)
+    cities = DashboardCityOptionSerializer(many=True)
     areaKm2 = serializers.FloatField()
     plantability = DashboardPlantabilitySerializer()
     vulnerability = DashboardVulnerabilitySerializer()

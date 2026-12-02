@@ -13,6 +13,16 @@
   "buildings": {
     "averageBuildingFootprintM2": 187.6
   },
+  "cities": [
+    {
+      "code": "69143",
+      "name": "Neuville-sur-Sa\u00f4ne"
+    },
+    {
+      "code": "69266",
+      "name": "Villeurbanne"
+    }
+  ],
   "city": null,
   "lcz": {
     "averageBuildingHeight": 12.3,

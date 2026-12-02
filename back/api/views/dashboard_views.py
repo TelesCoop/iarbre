@@ -93,6 +93,11 @@ class DashboardScope:
     area_m2: float
 
 
+def _city_options() -> list[dict]:
+    """Every city of the metropole, for the scale selector of the client."""
+    return list(City.objects.order_by("name").values("code", "name"))
+
+
 class DashboardView(APIView):
     """Aggregated dashboard data for the metropole, a city, or an IRIS zone.
 
@@ -345,6 +350,7 @@ def assemble_dashboard_data(scope: DashboardScope, plantability: dict) -> dict:
     """
     return {
         "city": DashboardView._serialize_city(scope.city),
+        "cities": _city_options(),
         "areaKm2": round(scope.area_m2 / M2_TO_KM2, 3),
         "plantability": plantability,
         "vulnerability": DashboardView._aggregate_vulnerability(scope.geometry_filter),

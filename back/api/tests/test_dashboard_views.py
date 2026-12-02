@@ -118,6 +118,7 @@ class DashboardViewTest(TestCase):
         data = self.client.get(self.url).json()
         self.assertIsNone(data["city"])
         for key in [
+            "cities",
             "areaKm2",
             "plantability",
             "vulnerability",
@@ -136,6 +137,14 @@ class DashboardViewTest(TestCase):
         divisions = plantability["distributionByDivision"]
         self.assertEqual(len(divisions), City.objects.count())
         self.assertEqual(divisions[0]["code"], self.city.code)
+
+    def test_cities_listed_for_every_scope(self):
+        expected = [{"code": self.city.code, "name": self.city.name}]
+        self.assertEqual(self.client.get(self.url).json()["cities"], expected)
+        self.assertEqual(
+            self.client.get(self.url, {"city_code": CITY_CODE}).json()["cities"],
+            expected,
+        )
 
     def test_city_filter(self):
         data = self.client.get(self.url, {"city_code": CITY_CODE}).json()
@@ -421,6 +430,9 @@ class DashboardPolygonViewTest(TestCase):
         ]:
             self.assertIn(key, data)
         self.assertIsNone(data["city"])
+
+    def test_cities_listed(self):
+        self.assertIsInstance(self._post(LYON_WGS84_POLYGON).json()["cities"], list)
 
     def test_plantability_from_tiles(self):
         plantability = self._post(LYON_WGS84_POLYGON).json()["plantability"]
