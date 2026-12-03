@@ -120,6 +120,8 @@ class DashboardViewTest(TestCase):
         for key in [
             "cities",
             "areaKm2",
+            "territoryBbox",
+            "territoryOutline",
             "plantability",
             "vulnerability",
             "vegetation",
@@ -145,6 +147,24 @@ class DashboardViewTest(TestCase):
             self.client.get(self.url, {"city_code": CITY_CODE}).json()["cities"],
             expected,
         )
+
+    def test_metropole_scope_geometry(self):
+        data = self.client.get(self.url).json()
+        self.assertIn(data["territoryOutline"]["type"], ("Polygon", "MultiPolygon"))
+        self.assertEqual(len(data["territoryBbox"]), 4)
+        west, south, east, north = data["territoryBbox"]
+        self.assertLess(west, east)
+        self.assertLess(south, north)
+        # WGS84 coordinates, not the Lambert-93 ones of the database
+        self.assertTrue(-180 <= west <= 180 and -90 <= south <= 90)
+
+    def test_city_scope_geometry(self):
+        data = self.client.get(self.url, {"city_code": CITY_CODE}).json()
+        self.assertEqual(data["territoryOutline"]["type"], "Polygon")
+        west, south, east, north = data["territoryBbox"]
+        for lon, lat in data["territoryOutline"]["coordinates"][0]:
+            self.assertTrue(west <= lon <= east)
+            self.assertTrue(south <= lat <= north)
 
     def test_city_filter(self):
         data = self.client.get(self.url, {"city_code": CITY_CODE}).json()
@@ -433,6 +453,11 @@ class DashboardPolygonViewTest(TestCase):
 
     def test_cities_listed(self):
         self.assertIsInstance(self._post(LYON_WGS84_POLYGON).json()["cities"], list)
+
+    def test_polygon_scope_geometry(self):
+        data = self._post(LYON_WGS84_POLYGON).json()
+        self.assertEqual(data["territoryOutline"]["type"], "Polygon")
+        self.assertEqual(len(data["territoryBbox"]), 4)
 
     def test_plantability_from_tiles(self):
         plantability = self._post(LYON_WGS84_POLYGON).json()["plantability"]

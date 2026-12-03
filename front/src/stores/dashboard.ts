@@ -1,6 +1,6 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
-import type { DashboardData, DashboardScale } from "@/types/dashboard"
+import type { DashboardBbox, DashboardData, DashboardScale } from "@/types/dashboard"
 import { fetchDashboard, fetchDashboardForZone } from "@/services/dashboardService"
 import { useZoneStore } from "@/stores/zone"
 import type { ZonePolygon } from "@/stores/zone"
@@ -8,6 +8,11 @@ import type { ZonePolygon } from "@/stores/zone"
 interface CityOption {
   code: string
   name: string
+}
+
+export interface CoverSnapshot {
+  bbox: DashboardBbox
+  dataUrl: string
 }
 
 export const useDashboardStore = defineStore("dashboard", () => {
@@ -65,15 +70,9 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
       dashboardData.value = result.data ?? null
 
-      if (result.data?.cities?.length) {
+      if (result.data?.cities) {
         cities.value = result.data.cities
           .map((c) => ({ code: c.code, name: c.name }))
-          .sort((a, b) => a.name.localeCompare(b.name))
-      } else if (!isZone && result.data && cities.value.length === 0) {
-        // Older payloads without `cities`: the metropole divisions are the cities.
-        const divisions = result.data.plantability.distributionByDivision
-        cities.value = divisions
-          .map((d) => ({ code: d.code, name: d.name }))
           .sort((a, b) => a.name.localeCompare(b.name))
       }
     } finally {
@@ -98,6 +97,22 @@ export const useDashboardStore = defineStore("dashboard", () => {
     }
     fetchDashboardData()
   }
+
+  // Map snapshot rendered by the cover map component for the current
+  // territory, reused by every map instance and handed over to the report.
+  const coverSnapshot = ref<CoverSnapshot | null>(null)
+
+  function setCoverSnapshot(snapshot: CoverSnapshot | null) {
+    coverSnapshot.value = snapshot
+  }
+
+  /** The snapshot, when it matches the territory currently displayed */
+  const currentCoverSnapshot = computed(() => {
+    const bbox = dashboardData.value?.territoryBbox
+    const snapshot = coverSnapshot.value
+    if (!bbox || !snapshot) return null
+    return snapshot.bbox.every((value, i) => value === bbox[i]) ? snapshot : null
+  })
 
   const currentScope = computed(() => ({
     scale: selectedScale.value,
@@ -128,6 +143,9 @@ export const useDashboardStore = defineStore("dashboard", () => {
     selectedCity,
     hasZone,
     currentScope,
+    coverSnapshot,
+    currentCoverSnapshot,
+    setCoverSnapshot,
     fetchDashboardData,
     setScale,
     setCity,

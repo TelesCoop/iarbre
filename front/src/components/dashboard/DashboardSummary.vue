@@ -2,7 +2,12 @@
 import { computed } from "vue"
 import { formatNumber, formatSurface } from "@/utils/format"
 import IconMetropoleMap from "@/components/icons/IconMetropoleMap.vue"
+import DashboardCoverMap from "@/components/dashboard/DashboardCoverMap.vue"
+import { isPrintMode } from "@/utils/printMode"
 import type { DashboardData } from "@/types/dashboard"
+
+// The map is only rendered on the page: the report keeps the illustration.
+const printMode = isPrintMode()
 
 const props = defineProps<{
   data: DashboardData
@@ -58,8 +63,13 @@ const summarySources = [
       <p class="text-sm italic text-gray-500">Les quatre indicateurs clés en une lecture.</p>
     </div>
 
-    <div class="flex gap-6 xl:gap-10 print:mt-6 print:min-h-0 print:flex-1 print:gap-10">
-      <div class="grid flex-[3] grid-cols-1 gap-4 sm:grid-cols-2 print:gap-5">
+    <div
+      class="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-10 print:mt-6 print:min-h-0 print:flex-1 print:flex-row print:items-stretch print:gap-10"
+    >
+      <!-- On wide screens the four tiles stack in one column next to the map -->
+      <div
+        class="order-2 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:order-1 lg:min-w-0 lg:flex-1 lg:grid-cols-1 print:order-1 print:flex-[3] print:grid-cols-2 print:gap-5"
+      >
         <div
           v-for="(card, index) in summaryCards"
           :key="card.label"
@@ -71,16 +81,28 @@ const summarySources = [
           >
             {{ card.label }}
           </span>
-          <p class="text-3xl font-bold leading-none text-primary-600 tabular-nums md:text-4xl">
+          <p
+            class="text-4xl font-bold leading-none text-primary-600 tabular-nums md:text-5xl lg:text-6xl print:text-4xl"
+          >
             {{ card.value
-            }}<span class="ml-0.5 text-base font-semibold text-primary-400">{{ card.unit }}</span>
+            }}<span
+              class="ml-1 text-lg font-semibold text-primary-400 md:text-xl print:ml-0.5 print:text-base"
+              >{{ card.unit }}</span
+            >
           </p>
           <p class="text-xs leading-snug text-gray-500">{{ card.description }}</p>
         </div>
       </div>
-      <IconMetropoleMap
+      <!-- On the page: the territory map; in the report: the illustration -->
+      <DashboardCoverMap
+        v-if="!printMode && data.territoryBbox"
         v-reveal="200"
-        class="hidden min-w-0 self-center text-primary-300 xl:block xl:h-72 xl:w-auto print:block print:h-full print:w-auto print:flex-[2] print:self-auto"
+        :bbox="data.territoryBbox"
+        :outline="data.territoryOutline"
+        class="order-1 w-full min-w-0 lg:order-2 lg:w-[55%] lg:shrink-0 print:hidden"
+      />
+      <IconMetropoleMap
+        class="hidden min-w-0 text-primary-300 print:order-2 print:block print:h-full print:w-auto print:flex-[2]"
       />
     </div>
 

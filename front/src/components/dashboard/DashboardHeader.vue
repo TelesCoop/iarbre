@@ -6,6 +6,7 @@ import AppSelect from "@/components/shared/AppSelect.vue"
 import AppBadge from "@/components/shared/AppBadge.vue"
 import MapCopyLinkButton from "@/components/map/MapCopyLinkButton.vue"
 import DashboardExportPdfButton from "@/components/dashboard/DashboardExportPdfButton.vue"
+import DashboardCoverMap from "@/components/dashboard/DashboardCoverMap.vue"
 import { useMapRoute } from "@/composables/useMapRoute"
 import { useDashboardStore } from "@/stores/dashboard"
 import type { DashboardScale } from "@/types/dashboard"
@@ -80,22 +81,37 @@ const currentLabel = computed(() => {
 <template>
   <header
     v-if="props.printMode"
-    class="flex flex-col h-[208mm] w-[297mm] overflow-hidden px-[18mm] pt-[16mm] pb-[12mm]"
+    class="relative flex flex-col h-[208mm] w-[297mm] overflow-hidden px-[18mm] pt-[16mm] pb-[12mm]"
   >
     <img alt="IA·rbre" class="h-8 w-auto self-start" src="/images/logo-iarbre.png" />
-    <div class="mt-auto flex flex-col items-start gap-2">
-      <h1 class="max-w-[60%] text-6xl font-bold leading-none text-primary-700">
-        {{ currentLabel }}
-      </h1>
-      <p class="mt-2 text-sm text-gray-500">Tableau de bord territorial · {{ dateLabel }}</p>
-      <span
-        v-if="areaDisplay"
-        class="rounded-full border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700"
-      >
-        {{ areaDisplay }} de territoire analysé
-      </span>
+    <!-- The map takes the whole top right of the page, up to its edge -->
+    <div
+      v-if="store.dashboardData?.territoryBbox"
+      class="absolute right-[10mm] top-[2mm] w-[600px]"
+    >
+      <DashboardCoverMap
+        :aspect-ratio="1"
+        :bbox="store.dashboardData.territoryBbox"
+        :outline="store.dashboardData.territoryOutline"
+      />
     </div>
-    <div class="mt-12 grid grid-cols-4 gap-6">
+    <div class="mt-auto flex flex-col items-start gap-2">
+      <div class="flex max-w-[400px] flex-col items-start gap-2">
+        <h1 class="text-6xl font-bold leading-none text-primary-700">
+          {{ currentLabel }}
+        </h1>
+        <p class="mt-2 whitespace-nowrap text-sm text-gray-500">
+          Tableau de bord territorial · {{ dateLabel }}
+        </p>
+        <span
+          v-if="areaDisplay"
+          class="whitespace-nowrap rounded-full border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700"
+        >
+          {{ areaDisplay }} de territoire analysé
+        </span>
+      </div>
+    </div>
+    <div class="mt-10 grid grid-cols-4 gap-6">
       <div
         v-for="section in COVER_SECTIONS"
         :key="section.number"
@@ -110,18 +126,22 @@ const currentLabel = computed(() => {
     </div>
   </header>
 
-  <header v-else class="dashboard-header">
-    <div class="header-top">
+  <header v-else class="relative z-20 mb-6 md:mb-8">
+    <div class="mb-4 flex items-start justify-between gap-3">
       <div>
-        <h1 class="header-title">{{ currentLabel }}</h1>
-        <div v-if="store.dashboardData" class="header-badges">
+        <h1 class="text-2xl font-bold text-gray-900 md:text-4xl lg:text-5xl">{{ currentLabel }}</h1>
+        <div v-if="store.dashboardData" class="mt-2 flex gap-2">
           <AppBadge variant="secondary">{{ areaDisplay }}</AppBadge>
         </div>
       </div>
-      <div class="header-actions">
+      <div class="flex shrink-0 items-center gap-2">
         <MapCopyLinkButton />
         <DashboardExportPdfButton />
-        <RouterLink :to="mapRoute" aria-label="Retourner sur la carte" class="back-to-map">
+        <RouterLink
+          :to="mapRoute"
+          aria-label="Retourner sur la carte"
+          class="back-to-map flex shrink-0 items-center gap-2 rounded-lg bg-primary-50 px-2 py-1.5 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-100 hover:text-primary-800 lg:px-3 lg:text-sm"
+        >
           <svg
             fill="none"
             height="16"
@@ -142,9 +162,9 @@ const currentLabel = computed(() => {
       </div>
     </div>
 
-    <div class="header-controls">
-      <div class="control-group">
-        <label class="control-label">Échelle</label>
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <div class="flex min-w-[200px] flex-col gap-1">
+        <label class="text-xs font-medium uppercase tracking-wide text-gray-500">Échelle</label>
         <AppSelect
           :model-value="store.selectedScale"
           :options="scaleOptions"
@@ -153,8 +173,8 @@ const currentLabel = computed(() => {
         />
       </div>
 
-      <div v-if="store.selectedScale === 'commune'" class="control-group">
-        <label class="control-label">Commune</label>
+      <div v-if="store.selectedScale === 'commune'" class="flex min-w-[200px] flex-col gap-1">
+        <label class="text-xs font-medium uppercase tracking-wide text-gray-500">Commune</label>
         <AppSelect
           :model-value="store.selectedCityCode"
           :options="cityOptions"
@@ -165,44 +185,3 @@ const currentLabel = computed(() => {
     </div>
   </header>
 </template>
-
-<style scoped>
-@reference "@/styles/main.css";
-
-.dashboard-header {
-  @apply relative mb-6 md:mb-8 z-20;
-}
-
-.header-top {
-  @apply flex items-start justify-between gap-3 mb-4;
-}
-
-.header-actions {
-  @apply flex items-center gap-2 shrink-0;
-}
-
-.back-to-map {
-  @apply flex items-center gap-2 text-xs lg:text-sm font-medium text-primary-600 bg-primary-50 hover:text-primary-800 transition-colors px-2 lg:px-3 py-1.5 rounded-lg hover:bg-primary-100 shrink-0;
-}
-
-.header-title {
-  @apply text-xl md:text-3xl font-bold text-gray-900;
-}
-
-.header-badges {
-  @apply flex gap-2 mt-2;
-}
-
-.header-controls {
-  @apply flex flex-col sm:flex-row gap-3;
-}
-
-.control-group {
-  @apply flex flex-col gap-1;
-  min-width: 200px;
-}
-
-.control-label {
-  @apply text-xs font-medium text-gray-500 uppercase tracking-wide;
-}
-</style>

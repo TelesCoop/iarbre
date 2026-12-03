@@ -68,6 +68,10 @@ class DashboardSerializer(serializers.Serializer):
     city = DashboardCitySerializer(allow_null=True)
     cities = DashboardCityOptionSerializer(many=True)
     areaKm2 = serializers.FloatField()
+    territoryBbox = serializers.ListField(
+        child=serializers.FloatField(), min_length=4, max_length=4, allow_null=True
+    )
+    territoryOutline = serializers.JSONField(allow_null=True)
     plantability = DashboardPlantabilitySerializer()
     vulnerability = DashboardVulnerabilitySerializer()
     vegetation = DashboardVegetationSerializer()
