@@ -56,9 +56,21 @@ export interface DashboardBiosphere {
   distribution: Record<string, number>
 }
 
+export interface DashboardCityOption {
+  code: string
+  name: string
+}
+
+/** WGS84 bounding box: [west, south, east, north] */
+export type DashboardBbox = [number, number, number, number]
+
 export interface DashboardData {
   city: DashboardCity | null
+  /** Every city of the metropole, for the scale selector */
+  cities: DashboardCityOption[]
   areaKm2: number
+  territoryBbox: DashboardBbox | null
+  territoryOutline: GeoJSON.Polygon | GeoJSON.MultiPolygon | null
   plantability: DashboardPlantability
   vulnerability: DashboardVulnerability
   vegetation: DashboardVegetation

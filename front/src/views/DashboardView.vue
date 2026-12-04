@@ -6,6 +6,7 @@ import DashboardHeader from "@/components/dashboard/DashboardHeader.vue"
 import DashboardNarrative from "@/components/dashboard/DashboardNarrative.vue"
 import { useDashboardStore } from "@/stores/dashboard"
 import { setPrintMode } from "@/utils/printMode"
+import { waitForPrintAssets } from "@/utils/printReadiness"
 import { fetchExportScope } from "@/services/pdfExportService"
 import { useZoneStore, type ZonePolygon } from "@/stores/zone"
 import { decodeZone, encodeZone } from "@/utils/zoneUrl"
@@ -28,11 +29,9 @@ async function initPrintScope() {
   if (token) {
     const stored = await fetchExportScope(token)
     if (stored) {
-      scope = {
-        scale: (stored.scale as typeof scope.scale) ?? "metropole",
-        cityCode: (stored.city_code as string) ?? null,
-        geometry: (stored.geometry as ZonePolygon) ?? null
-      }
+      scope = stored
+      // The map rendered on the page is reused instead of rendering it again
+      store.setCoverSnapshot(stored.cover)
     }
   } else if (route.query.city_code) {
     scope = { scale: "commune", cityCode: route.query.city_code as string }
@@ -40,6 +39,8 @@ async function initPrintScope() {
 
   await store.setScopeExplicit(scope)
   await nextTick()
+  // The cover map image is requested once the data is displayed: wait for it.
+  await waitForPrintAssets()
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       ;(window as unknown as { __DASHBOARD_READY__: boolean }).__DASHBOARD_READY__ = true
@@ -81,42 +82,18 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="dashboard-view-wrapper" :class="{ 'print-mode': printMode }">
+  <!-- In print mode nothing may still be animating when the PDF is captured:
+       entrance animations are already skipped, this covers any other transition -->
+  <div
+    class="flex h-screen lg:ml-18 print:ml-0 print:h-auto"
+    :class="{ '[&_*]:transition-none! [&_*]:animate-none!': printMode }"
+  >
     <SidebarComponent v-if="!printMode" />
-    <main class="dashboard-content scrollbar">
+    <main
+      class="scrollbar flex-1 overflow-y-auto bg-gray-50 p-4 pb-20 md:p-8 md:pb-20 lg:p-12 lg:pb-20 print:overflow-visible print:bg-white print:p-0"
+    >
       <DashboardHeader :print-mode="printMode" />
       <DashboardNarrative :print-mode="printMode" />
     </main>
   </div>
 </template>
-
-<style scoped>
-@reference "@/styles/main.css";
-
-.dashboard-view-wrapper {
-  @apply flex;
-  height: 100vh;
-  margin-left: 0;
-}
-
-@media (min-width: 1024px) {
-  .dashboard-view-wrapper {
-    margin-left: 4.5rem;
-  }
-}
-
-/* The PDF renderer captures the page as soon as it is ready: nothing may
-   still be animating. Entrance animations are already skipped in print mode,
-   this is a safety net for any other transition. */
-.print-mode :deep(*) {
-  transition: none !important;
-  animation: none !important;
-}
-
-.dashboard-content {
-  @apply flex-1 overflow-y-auto;
-  @apply p-4 md:p-8 lg:p-12;
-  @apply bg-gray-50;
-  padding-bottom: 80px;
-}
-</style>

@@ -6,7 +6,6 @@ import {
   Map,
   NavigationControl,
   type GeoJSONSource,
-  type StyleSpecification,
   type AddLayerObject,
   type DataDrivenPropertyValueSpecification,
   type ExpressionSpecification,
@@ -34,9 +33,9 @@ import {
   SelectionMode,
   DataTypeToGeolevel
 } from "@/utils/enum"
-import mapStyles from "@/map/map-style.json"
-import { applyMapStyleAttributions } from "@/utils/mapStyleOptions"
+import { loadMapStyle } from "@/utils/mapStyleOptions"
 import { getFullBaseApiUrl } from "@/api"
+import { buildFillColorMap } from "@/utils/mapFillColors"
 import { getQPVData } from "@/services/qpvService"
 import {
   getPublicBuildingsData,
@@ -46,24 +45,13 @@ import { getCityBoundaries } from "@/services/boundaryService"
 import { getVegetationHeightAtPoint } from "@/services/vegetationService"
 import { VulnerabilityMode as VulnerabilityModeType } from "@/utils/vulnerability"
 
-import { VULNERABILITY_COLOR_MAP } from "@/utils/vulnerability"
-import {
-  PLANTABILITY_COLOR_MAP,
-  PLANTABILITY_DETAIL_ZOOM,
-  getScoreDistribution
-} from "@/utils/plantability"
+import { PLANTABILITY_DETAIL_ZOOM, getScoreDistribution } from "@/utils/plantability"
 import {
   BIOSPHERE_DETAIL_ZOOM,
-  BIOSPHERE_CLASSES,
-  BIOSPHERE_DETAIL_CLASSES,
-  toColorMap,
   toCoarseFilters,
   toDetailFilters
 } from "@/utils/biosphere_functional_integrity"
-import { generateBivariateColorExpression } from "@/utils/plantability_vulnerability"
-import { CLIMATE_ZONE_MAP_COLOR_MAP } from "@/utils/climateZone"
 import {
-  VEGESTRATE_COLOR_MAP,
   VEGESTRATE_HEIGHT_MAP,
   buildElevationColorRamp,
   normalizeHeightRanges,
@@ -228,29 +216,7 @@ export const useMapStore = defineStore("map", () => {
     activeFiltersCount
   } = useMapFilters()
 
-  // reference https://docs.mapbox.com/style-spec/reference/expressions
-  const FILL_COLOR_MAP = computed(() => {
-    const bivariateExpression = generateBivariateColorExpression(vulnerabilityMode.value)
-
-    return {
-      [DataType.PLANTABILITY]: ["match", ["get", "indice"], ...PLANTABILITY_COLOR_MAP],
-      [DataType.VULNERABILITY]: [
-        "match",
-        ["get", `indice_${vulnerabilityMode.value}`],
-        ...VULNERABILITY_COLOR_MAP
-      ],
-      [DataType.CLIMATE_ZONE]: ["match", ["get", "indice"], ...CLIMATE_ZONE_MAP_COLOR_MAP],
-      [DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY]: [
-        "step",
-        ["zoom"],
-        ["step", ["get", "indice"], ...toColorMap(BIOSPHERE_CLASSES)],
-        BIOSPHERE_DETAIL_ZOOM,
-        ["step", ["get", "indice"], ...toColorMap(BIOSPHERE_DETAIL_CLASSES)]
-      ],
-      [DataType.PLANTABILITY_VULNERABILITY]: bivariateExpression,
-      [DataType.VEGESTRATE]: ["match", ["get", "indice"], ...VEGESTRATE_COLOR_MAP]
-    }
-  })
+  const FILL_COLOR_MAP = computed(() => buildFillColorMap(vulnerabilityMode.value))
 
   const HEIGHT_MULTIPLIER = 15
   const EXTRUSION_HEIGHT_MAP = computed(() => {
@@ -276,21 +242,6 @@ export const useMapStore = defineStore("map", () => {
     return DataTypeToGeolevel[selectedDataType.value!]
   }
 
-  /**
-   * Deep-clone the raw maplibre style JSON for a given MapStyle, inject the
-   * backend base URL and the Carto basemap key where needed and apply
-   * centralized source attributions. When no Carto key is configured, the
-   * `?key=` parameter is dropped so the keyless basemaps are used.
-   * Reference: https://maplibre.org/maplibre-gl-js/docs/examples/map-tiles/
-   * https://www.reddit.com/r/QGIS/comments/q0su5b/comment/hfabj8f/
-   */
-  const loadMapStyle = (style: MapStyle): StyleSpecification => {
-    const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
-    const rawStyle = JSON.stringify(mapStyles[style])
-      .replace("{API_BASE_URL}", getFullBaseApiUrl())
-      .replace(/\?key=\{CARTO_API_KEY\}/g, cartoApiKey ? `?key=${cartoApiKey}` : "")
-    return applyMapStyleAttributions(JSON.parse(rawStyle)) as StyleSpecification
-  }
   const navControl = ref(
     new NavigationControl({
       visualizePitch: true,

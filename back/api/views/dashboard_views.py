@@ -1,6 +1,9 @@
+import json
 from dataclasses import dataclass
 
-from django.contrib.gis.db.models.functions import Area, Intersection
+from django.contrib.gis.db.models import Extent, Union
+from django.contrib.gis.db.models.functions import Area, Intersection, Transform
+from django.contrib.gis.geos import GEOSGeometry
 from django.db.models import (
     Avg,
     ExpressionWrapper,
@@ -22,8 +25,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from django.conf import settings
+from django.core.cache import cache
 
-from api.utils.pdf_export import get_export_scope, store_export_scope
+from api.utils.pdf_export import (
+    cache_pdf,
+    extract_cover,
+    extract_scope,
+    get_cached_pdf,
+    get_export_scope,
+    store_export_scope,
+)
 from api.utils.pdf_renderer import PdfExportTimeout, render_dashboard_pdf
 
 from api.constants import INDICE_ROUNDING_DECIMALS
@@ -41,6 +52,12 @@ from iarbre_data.models import (
 )
 
 M2_TO_KM2 = 1_000_000
+SRID_WGS84 = 4326
+# Simplification tolerance (metres, DB SRID) of the outline sent to the client:
+# it is only drawn as a thin border on a small map.
+OUTLINE_TOLERANCE_M = 15
+METROPOLE_OUTLINE_CACHE_KEY = "dashboard:metropole_outline"
+METROPOLE_OUTLINE_TTL_S = 24 * 60 * 60
 
 BUILT_LCZ_INDICES = {"1", "2", "3", "4", "5", "6", "8", "9"}
 
@@ -91,6 +108,55 @@ class DashboardScope:
     geometry_filter: dict
     cities_qs: QuerySet[City]
     area_m2: float
+    # Geometry of the scope in the DB SRID; None for the whole metropole.
+    geometry: GEOSGeometry | None = None
+
+
+def _scope_bbox(scope: DashboardScope) -> list[float] | None:
+    """WGS84 bounding box [west, south, east, north] of the scope.
+
+    The extent is taken after reprojection (not reprojected from the Lambert-93
+    extent) so that every vertex of the outline falls inside it.
+    """
+    if scope.geometry is not None:
+        extent = scope.geometry.transform(SRID_WGS84, clone=True).extent
+    else:
+        extent = scope.cities_qs.aggregate(
+            extent=Extent(Transform("geometry", SRID_WGS84))
+        )["extent"]
+    return list(extent) if extent else None
+
+
+def _to_outline(geometry: GEOSGeometry) -> dict:
+    outline = geometry.simplify(OUTLINE_TOLERANCE_M, preserve_topology=True)
+    outline.srid = geometry.srid
+    outline.transform(SRID_WGS84)
+    return json.loads(outline.geojson)
+
+
+def _metropole_outline(cities_qs: QuerySet[City]) -> dict | None:
+    """Outline of all the cities merged, cached: it only changes with the data."""
+    cached = cache.get(METROPOLE_OUTLINE_CACHE_KEY)
+    if cached is not None:
+        return cached
+    merged = cities_qs.aggregate(merged=Union("geometry"))["merged"]
+    if merged is None:
+        return None
+    outline = _to_outline(merged)
+    cache.set(METROPOLE_OUTLINE_CACHE_KEY, outline, timeout=METROPOLE_OUTLINE_TTL_S)
+    return outline
+
+
+def _scope_outline(scope: DashboardScope) -> dict | None:
+    """Simplified WGS84 GeoJSON geometry of the scope."""
+    if scope.geometry is None:
+        return _metropole_outline(scope.cities_qs)
+    return _to_outline(scope.geometry)
+
+
+def _city_options() -> list[dict]:
+    """Every city of the metropole, for the scale selector of the client."""
+    return list(City.objects.order_by("name").values("code", "name"))
 
 
 class DashboardView(APIView):
@@ -142,6 +208,7 @@ class DashboardView(APIView):
             geometry_filter={"geometry__intersects": geometry} if geometry else {},
             cities_qs=cities_qs,
             area_m2=area_m2,
+            geometry=geometry,
         )
 
     @staticmethod
@@ -345,7 +412,10 @@ def assemble_dashboard_data(scope: DashboardScope, plantability: dict) -> dict:
     """
     return {
         "city": DashboardView._serialize_city(scope.city),
+        "cities": _city_options(),
         "areaKm2": round(scope.area_m2 / M2_TO_KM2, 3),
+        "territoryBbox": _scope_bbox(scope),
+        "territoryOutline": _scope_outline(scope),
         "plantability": plantability,
         "vulnerability": DashboardView._aggregate_vulnerability(scope.geometry_filter),
         "vegetation": DashboardView._aggregate_vegetation(scope),
@@ -420,6 +490,7 @@ class DashboardPolygonView(APIView):
             geometry_filter={"geometry__intersects": polygon},
             cities_qs=City.objects.none(),
             area_m2=polygon.area,
+            geometry=polygon,
         )
         data = assemble_dashboard_data(
             scope, _aggregate_plantability_from_polygon(polygon)
@@ -438,18 +509,33 @@ class DashboardExportScopeView(APIView):
 
 
 class DashboardExportPdfView(APIView):
+    """Render the dashboard report of a scope as a PDF.
+
+    POST /api/dashboard/export-pdf/
+        body: {scale, city_code?, geometry?, cover_image?, cover_bbox?}
+
+    The report of a scope is rendered once a day and cached. The client may
+    send the cover map it already rendered (`cover_image`, a PNG data URL,
+    with its `cover_bbox`) to spare the print page a second rendering.
+    """
+
     def post(self, request, *args, **kwargs):
-        token = store_export_scope(request.data)
-        frontend_url = settings.PDF_EXPORT_FRONTEND_URL or request.build_absolute_uri(
-            "/"
-        ).rstrip("/")
-        try:
-            pdf_bytes = render_dashboard_pdf(token, frontend_url)
-        except PdfExportTimeout:
-            return Response(
-                {"detail": "PDF generation timed out"},
-                status=status.HTTP_504_GATEWAY_TIMEOUT,
+        scope = extract_scope(request.data)
+        pdf_bytes = get_cached_pdf(scope)
+        if pdf_bytes is None:
+            token = store_export_scope({**scope, **extract_cover(request.data)})
+            frontend_url = (
+                settings.PDF_EXPORT_FRONTEND_URL
+                or request.build_absolute_uri("/").rstrip("/")
             )
+            try:
+                pdf_bytes = render_dashboard_pdf(token, frontend_url)
+            except PdfExportTimeout:
+                return Response(
+                    {"detail": "PDF generation timed out"},
+                    status=status.HTTP_504_GATEWAY_TIMEOUT,
+                )
+            cache_pdf(scope, pdf_bytes)
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = 'attachment; filename="rapport.pdf"'
         return response

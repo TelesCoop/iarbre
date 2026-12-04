@@ -137,6 +137,7 @@ const { svgRef } = useD3Chart(
     subtitle="Décris la part des surfaces maitrisées par l'Homme et les surfaces naturelles."
     title="Indice moyen d'intégrité fonctionnelle de la biosphère"
   >
-    <svg ref="svgRef" class="w-full min-h-24" />
+    <!-- Fills the card on screen; a fixed height in the report, where cards have no height -->
+    <svg ref="svgRef" class="min-h-24 w-full flex-1 print:h-40 print:flex-none" />
   </DashboardWidgetCard>
 </template>

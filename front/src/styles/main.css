@@ -743,17 +743,6 @@ button.vegestrate-category.is-selected {
   .chart-tooltip {
     display: none !important;
   }
-
-  .dashboard-view-wrapper {
-    margin-left: 0 !important;
-    height: auto !important;
-  }
-
-  .dashboard-content {
-    padding: 0 !important;
-    background: white !important;
-    overflow: visible !important;
-  }
 }
 
 @page {
