@@ -1,3 +1,4 @@
+import secrets
 from pathlib import Path
 
 import numpy as np
@@ -82,6 +83,13 @@ def factor_details(land_uses: dict[str, float]) -> dict:
     }
 
 
+def has_details_access(request) -> bool:
+    """Whether the request carries the workshop password that unlocks non-public factor details."""
+    password = settings.PLANTABILITY_2026_DETAILS_PASSWORD
+    given = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    return bool(password) and secrets.compare_digest(given.encode(), password.encode())
+
+
 def _float_param(request, name: str) -> float:
     try:
         return float(request.query_params[name])
@@ -121,6 +129,9 @@ class Plantability2026PointView(APIView):
             if value > 0:
                 land_uses[factor_path.stem] = float(value)
 
+        details = {"top5_land_use": compute_top5_land_use(land_uses)}
+        if has_details_access(request):
+            details.update(factor_details(land_uses))
         return Response(
             {
                 "id": f"{grid}m-{row}-{col}",
@@ -128,9 +139,6 @@ class Plantability2026PointView(APIView):
                 "plantability_normalized_indice": float(
                     score_classes(np.array([score]))[0]
                 ),
-                "details": {
-                    "top5_land_use": compute_top5_land_use(land_uses),
-                    **factor_details(land_uses),
-                },
+                "details": details,
             }
         )

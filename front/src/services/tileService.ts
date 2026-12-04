@@ -1,5 +1,6 @@
 import { useApiGet, useApiPost } from "@/api"
 import { DataType } from "@/utils/enum"
+import { PLANTABILITY_2026_PASSWORD_KEY } from "@/utils/plantability2026"
 import type { PlantabilityData } from "@/types/plantability"
 import type { VulnerabilityData } from "@/types/vulnerability"
 import type { ClimateData } from "@/types/climate"
@@ -36,8 +37,11 @@ export const getPlantability2026AtPoint = async (
   lat: number,
   lng: number
 ): Promise<PlantabilityData | null> => {
+  const password = sessionStorage.getItem(PLANTABILITY_2026_PASSWORD_KEY)
   const { data } = await useApiGet<PlantabilityData>(
-    `tiles/plantability-2026/value/?grid=${grid}&lat=${lat}&lng=${lng}`
+    `tiles/plantability-2026/value/?grid=${grid}&lat=${lat}&lng=${lng}`,
+    "",
+    password ? { Authorization: `Bearer ${password}` } : {}
   )
   return data ?? null
 }

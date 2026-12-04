@@ -1,6 +1,8 @@
 /// <reference types="cypress" />
 import Plantability2026FactorTable from "@/components/contextData/Plantability2026FactorTable.vue"
 import { DataType, GeoLevel } from "@/utils/enum"
+import { useMapStore } from "@/stores/map"
+import { PLANTABILITY_2026_PASSWORD_KEY } from "@/utils/plantability2026"
 
 const pointData = (factors: object[], rawScore: number, plantabilityIndice: number) => ({
   id: "1m-1-1",
@@ -58,11 +60,25 @@ describe("Plantability2026FactorTable", () => {
     cy.get('[data-cy="final-score"]').should("contain", "non plantable")
   })
 
-  it("renders nothing without factor details", () => {
-    cy.mount(Plantability2026FactorTable, {
-      props: { data: { ...pointData([], 0, 0), details: { top5LandUse: {} } } }
-    })
+  it("asks for the workshop password when details are locked, and forgets a wrong one", () => {
+    const lockedData = { ...pointData([], 0, 0.9), details: { top5LandUse: {} } }
+    sessionStorage.clear()
+    cy.mount(Plantability2026FactorTable, { props: { data: lockedData } }).then(({ wrapper }) => {
+      const retry = cy.stub().as("retry")
+      useMapStore().contextData.retry = retry
 
-    cy.get('[data-cy="plantability-2026-factor-table"]').should("not.exist")
+      cy.get('[data-cy="factor-row"]').should("not.exist")
+      cy.get('[data-cy="factor-unlock-form"] input').type("wrong")
+      cy.get('[data-cy="factor-unlock-form"]').submit()
+      cy.get("@retry")
+        .should("have.been.calledOnce")
+        .then(() => {
+          expect(sessionStorage.getItem(PLANTABILITY_2026_PASSWORD_KEY)).to.equal("wrong")
+          wrapper.setProps({ data: { ...lockedData } })
+        })
+      cy.contains("Mot de passe incorrect").then(() => {
+        expect(sessionStorage.getItem(PLANTABILITY_2026_PASSWORD_KEY)).to.be.null
+      })
+    })
   })
 })

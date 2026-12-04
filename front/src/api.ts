@@ -72,13 +72,14 @@ export async function useApiPost<Type>(path: string, payload = {}, onErrorMessag
 
 export async function useApiGet<Type>(
   path: string,
-  onErrorMessage: string = ""
+  onErrorMessage: string = "",
+  extraHeaders: MyHeaders = {}
 ): Promise<{ data: Type | undefined; error: unknown }> {
   try {
     const response = await fetch(`${getFullBaseApiUrl()}/${path}`, {
       method: "GET",
       credentials: "include",
-      headers: getHeaders()
+      headers: { ...getHeaders(), ...extraHeaders }
     })
     const data = await response.json()
     if (response.status >= 400) {

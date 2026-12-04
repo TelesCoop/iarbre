@@ -19,6 +19,7 @@ from iarbre_data.management.commands.populate import Command as PopulateCommand
 from plantability.constants import BLOCKED_SCORE, PLANTABILITY_NORMALIZED
 
 NODATA = -9999
+PASSWORD = "atelier"
 SCORES = [BLOCKED_SCORE, -5, -2, -1.9, -0.75, 0.1, 0.2, 2.5, 3, NODATA]
 
 
@@ -123,9 +124,13 @@ class Plantability2026PointViewTest(TestCase):
                 None,
             )
 
-    def get(self, **params):
-        with self.settings(MEDIA_ROOT=self.media_root):
-            return self.client.get(self.url, params)
+    def get(self, password=None, configured_password=PASSWORD, **params):
+        headers = {"Authorization": f"Bearer {password}"} if password else {}
+        with self.settings(
+            MEDIA_ROOT=self.media_root,
+            PLANTABILITY_2026_DETAILS_PASSWORD=configured_password,
+        ):
+            return self.client.get(self.url, params, headers=headers)
 
     def test_returns_score_class_and_top5_with_networks_grouped(self):
         self.write(
@@ -138,7 +143,7 @@ class Plantability2026PointViewTest(TestCase):
                 "Strate arborée": 20,
             },
         )
-        response = self.get(grid=1, **self.point)
+        response = self.get(grid=1, password=PASSWORD, **self.point)
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["plantabilityIndice"], 3)
@@ -161,6 +166,23 @@ class Plantability2026PointViewTest(TestCase):
         )
         self.assertAlmostEqual(data["details"]["factors"][1]["contribution"], -1.2)
         self.assertAlmostEqual(data["details"]["rawScore"], -1.2 - 0.3 + 0.2)
+
+    def test_factor_details_need_the_configured_password(self):
+        self.write(1, 3, {"Réseau Fibre": 100})
+        for password, configured in [
+            (None, PASSWORD),
+            ("wrong", PASSWORD),
+            ("", ""),
+            ("anything", ""),
+        ]:
+            data = self.get(
+                grid=1, password=password, configured_password=configured, **self.point
+            ).json()
+            self.assertEqual(
+                data["details"], {"top5LandUse": {"Réseaux et infrastructures": 100}}
+            )
+        data = self.get(grid=1, password=PASSWORD, **self.point).json()
+        self.assertEqual(data["details"]["factors"][0]["name"], "Réseau Fibre")
 
     def test_blocked_point_is_class_zero_with_its_land_uses(self):
         self.write(5, BLOCKED_SCORE, {"Bâtiments": 100})

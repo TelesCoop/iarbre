@@ -38,6 +38,8 @@ export const plantability2026TileUrl = (baseApiUrl: string, grid: Plantability20
 
 export const PLANTABILITY_2026_MAX_ZOOM = 20
 
+export const PLANTABILITY_2026_PASSWORD_KEY = "plantability2026DetailsPassword"
+
 export const maxZoomFor = (dataType: DataType): number =>
   isPlantability2026(dataType) ? PLANTABILITY_2026_MAX_ZOOM : MAX_ZOOM
 
