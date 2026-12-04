@@ -149,6 +149,7 @@ declare module 'vue' {
     NavbarComponent: typeof import('./src/components/navbar/NavbarComponent.vue')['default']
     PetDescription: typeof import('./src/components/contextData/PetDescription.vue')['default']
     Plantability2026Description: typeof import('./src/components/contextData/Plantability2026Description.vue')['default']
+    Plantability2026FactorTable: typeof import('./src/components/contextData/Plantability2026FactorTable.vue')['default']
     PlantabilityCityCard: typeof import('./src/components/division/PlantabilityCityCard.vue')['default']
     PlantabilityContextDataLimits: typeof import('./src/components/contextData/plantability/PlantabilityContextDataLimits.vue')['default']
     PlantabilityContextDataList: typeof import('./src/components/contextData/plantability/PlantabilityContextDataList.vue')['default']

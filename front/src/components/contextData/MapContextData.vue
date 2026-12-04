@@ -83,6 +83,7 @@ defineProps({
       >
         <Plantability2026Description />
         <MapContextDataPlantability :data="mapStore.contextData.data as PlantabilityData" />
+        <Plantability2026FactorTable :data="mapStore.contextData.data as PlantabilityData" />
       </div>
     </template>
   </div>

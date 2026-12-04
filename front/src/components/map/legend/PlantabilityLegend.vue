@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useMapStore } from "@/stores/map"
+import { isPlantability2026 } from "@/utils/plantability2026"
 
 const mapStore = useMapStore()
 
@@ -21,6 +22,11 @@ const SCORE_BG_CLASSES: Record<number, string> = {
   9: "bg-scale-9",
   10: "bg-scale-10"
 }
+
+const bgClass = (score: number) =>
+  score === 0 && isPlantability2026(mapStore.selectedDataType)
+    ? "bg-scale-0-2026"
+    : SCORE_BG_CLASSES[score]
 </script>
 
 <template>
@@ -37,7 +43,7 @@ const SCORE_BG_CLASSES: Record<number, string> = {
         <ScoreLabel
           v-for="(scoreIndex, arrayIndex) in scoreIndices"
           :key="scoreIndex"
-          :background-color-class="SCORE_BG_CLASSES[scoreIndex]"
+          :background-color-class="bgClass(scoreIndex)"
           :class="[
             'transition-transform duration-150 ease-out hover:scale-y-110',
             arrayIndex === 0 ? 'rounded-l' : '',

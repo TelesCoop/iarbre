@@ -4,6 +4,7 @@ import { HOURLY_RASTERS, type RasterClass } from "@/utils/hourlyRaster"
 import {
   PLANTABILITY_COLOR_MAP,
   PLANTABILITY_SCORES,
+  PlantabilityScoreThreshold,
   getPlantabilityScore
 } from "@/utils/plantability"
 
@@ -14,11 +15,17 @@ export const PLANTABILITY_2026_GRIDS: Partial<Record<DataType, Plantability2026G
   [DataType.PLANTABILITY_2026_1M]: 1
 }
 
+// Blocking factors (buildings...) are transparent in 2026, so 0/10 is a score, no longer a footprint.
+export const PLANTABILITY_2026_IMPOSSIBLE_COLOR = "#7F1D1D"
+
 export const PLANTABILITY_2026_CLASSES: RasterClass[] = PLANTABILITY_SCORES.filter(
   (value) => typeof value === "number"
 ).map((value) => ({
   value,
-  color: PLANTABILITY_COLOR_MAP[PLANTABILITY_COLOR_MAP.indexOf(value) + 1] as string,
+  color:
+    value === PlantabilityScoreThreshold.IMPOSSIBLE
+      ? PLANTABILITY_2026_IMPOSSIBLE_COLOR
+      : (PLANTABILITY_COLOR_MAP[PLANTABILITY_COLOR_MAP.indexOf(value) + 1] as string),
   label: getPlantabilityScore(value),
   detail: ""
 }))

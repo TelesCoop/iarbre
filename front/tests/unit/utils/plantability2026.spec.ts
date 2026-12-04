@@ -41,10 +41,10 @@ describe("plantability 2026", () => {
     expect(PLANTABILITY_2026_GRIDS[DataType.PLANTABILITY_2026_1M]).toBe(1)
   })
 
-  it("uses production plantability classes and colors", () => {
+  it("uses production plantability classes and colors, with a dark red 0/10", () => {
     expect(PLANTABILITY_2026_CLASSES.map(({ value }) => value)).toEqual([0, 2, 4, 6, 8, 10])
     expect(PLANTABILITY_2026_CLASSES.map(({ color }) => color)).toEqual([
-      "#C4C4C4",
+      "#7F1D1D",
       "#BF5A16",
       "#DDAD14",
       "#A6CC4A",
@@ -67,7 +67,7 @@ describe("plantability 2026", () => {
 
   it("keeps nodata transparent although class 0 sits next to it", () => {
     expect(colorAt(NODATA_HEIGHT)).toBe(TRANSPARENT)
-    expect(colorAt(0)).toBe("#C4C4C4")
+    expect(colorAt(0)).toBe("#7F1D1D")
   })
 
   it("returns classes for 2026 and hourly rasters only", () => {
