@@ -147,6 +147,20 @@ class Plantability2026PointViewTest(TestCase):
             data["details"]["top5LandUse"],
             {"Bâtiments": 100, "Réseaux et infrastructures": 70, "Strate arborée": 20},
         )
+        self.assertEqual(
+            [
+                (f["name"], f["weight"], f["coverage"], f["blocking"])
+                for f in data["details"]["factors"]
+            ],
+            [
+                ("Bâtiments", -5, 100, True),
+                ("Rsx gaz", -3, 40, False),
+                ("Rsx souterrains ERDF", -1, 30, False),
+                ("Strate arborée", 1, 20, False),
+            ],
+        )
+        self.assertAlmostEqual(data["details"]["factors"][1]["contribution"], -1.2)
+        self.assertAlmostEqual(data["details"]["rawScore"], -1.2 - 0.3 + 0.2)
 
     def test_blocked_point_is_class_zero_with_its_land_uses(self):
         self.write(5, BLOCKED_SCORE, {"Bâtiments": 100})

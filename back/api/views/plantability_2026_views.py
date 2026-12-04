@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from api.views.hourly_raster_views import _int_param
 from api.views.raster_tile_views import RasterTileView
-from iarbre_data.data_config import FACTORS
+from iarbre_data.data_config import BLOCKING_SCORE, FACTORS
 from iarbre_data.management.commands.raster_to_land_use import compute_top5_land_use
 from plantability.constants import (
     BLOCKED_SCORE,
@@ -54,6 +54,32 @@ class Plantability2026TileView(RasterTileView):
         classes = score_classes(data)
         classes[(data == nodata) | (data == BLOCKED_SCORE)] = nodata
         return self.encode_terrarium(classes, nodata)
+
+
+def factor_details(land_uses: dict[str, float]) -> dict:
+    """List each factor's weight, coverage and contribution, as summed by compute_plantability_raster.
+
+    Blocking factors are not summed: they set the pixel to 0/10 on their own.
+    The raw score is the sum before the fine-grid smoothing, so it can differ from the final score.
+    """
+    factors = sorted(
+        (
+            {
+                "name": name,
+                "weight": FACTORS[name],
+                "coverage": coverage,
+                "contribution": FACTORS[name] * coverage / 100,
+                "blocking": FACTORS[name] == BLOCKING_SCORE,
+            }
+            for name, coverage in land_uses.items()
+        ),
+        key=lambda factor: abs(factor["contribution"]),
+        reverse=True,
+    )
+    return {
+        "factors": factors,
+        "raw_score": sum(f["contribution"] for f in factors if not f["blocking"]),
+    }
 
 
 def _float_param(request, name: str) -> float:
@@ -102,6 +128,9 @@ class Plantability2026PointView(APIView):
                 "plantability_normalized_indice": float(
                     score_classes(np.array([score]))[0]
                 ),
-                "details": {"top5_land_use": compute_top5_land_use(land_uses)},
+                "details": {
+                    "top5_land_use": compute_top5_land_use(land_uses),
+                    **factor_details(land_uses),
+                },
             }
         )
