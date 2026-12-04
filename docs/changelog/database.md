@@ -6,6 +6,12 @@ Ce document suit toutes les sauvegardes de base de données et les changements i
 
 ## Sauvegardes
 
+## 2026-12-04T10:14_postgres_backup.dump
+
+**Changements :** :
+
+- Tif de test de la plantabilité 2026 avec le poids de la fibre remis à -1
+
 ## 2026-11-27T16:03_postgres_backup.dump
 
 **Changements :** :
