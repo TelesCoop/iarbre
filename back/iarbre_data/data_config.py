@@ -19,7 +19,7 @@ FACTORS = {
     "Giratoires": 2,
     "Espaces jeux et pietonnier": 1,
     "Friche naturelle": 3,
-    "Réseau Fibre": 2,
+    "Réseau Fibre": -1,
     "Marchés forains": 1,
     "Pistes cyclable": -1,
     "Plan eau": -5,  # -3
