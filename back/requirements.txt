@@ -1,7 +1,7 @@
 boto3==1.44.12
 certifi==2026.11.20
 coverage==7.17.5
-Django==5.2.17
+Django==6.1.4
 django-anymail[mailgun]==15.3
 django-cors-headers==4.9.0
 django-extensions==4.1
