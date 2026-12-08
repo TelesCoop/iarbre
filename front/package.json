@@ -76,7 +76,7 @@
   "lavamoat": {
     "allowScripts": {
       "vite>esbuild": true,
-      "cypress#16.4.0": true,
+      "cypress#16.5.0": true,
       "@watergis/maplibre-gl-export>jspdf>core-js": false
     }
   }
