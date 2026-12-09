@@ -47,6 +47,7 @@ declare module 'vue' {
     ContextDataZoomHint: typeof import('./src/components/contextData/shared/ContextDataZoomHint.vue')['default']
     DashboardArcScore: typeof import('./src/components/dashboard/shared/DashboardArcScore.vue')['default']
     DashboardBubbleChart: typeof import('./src/components/dashboard/shared/DashboardBubbleChart.vue')['default']
+    DashboardCoverMap: typeof import('./src/components/dashboard/DashboardCoverMap.vue')['default']
     DashboardDetailBars: typeof import('./src/components/dashboard/shared/DashboardDetailBars.vue')['default']
     DashboardExportPdfButton: typeof import('./src/components/dashboard/DashboardExportPdfButton.vue')['default']
     DashboardFooter: typeof import('./src/components/dashboard/DashboardFooter.vue')['default']

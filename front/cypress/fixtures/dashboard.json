@@ -13,6 +13,16 @@
   "buildings": {
     "averageBuildingFootprintM2": 187.6
   },
+  "cities": [
+    {
+      "code": "69143",
+      "name": "Neuville-sur-Sa\u00f4ne"
+    },
+    {
+      "code": "69266",
+      "name": "Villeurbanne"
+    }
+  ],
   "city": null,
   "lcz": {
     "averageBuildingHeight": 12.3,
@@ -68,6 +78,13 @@
       "Voirie": 0.18
     }
   },
+  "territoryBbox": [
+    4.68,
+    45.55,
+    5.08,
+    45.93
+  ],
+  "territoryOutline": null,
   "vegetation": {
     "bushesSurfaceM2": 900000,
     "grassSurfaceM2": 1800000,

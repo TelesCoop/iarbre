@@ -4,6 +4,7 @@ import { useToast } from "@/composables/useToast"
 import { exportDashboardPdf } from "@/services/pdfExportService"
 
 const loading = ref(false)
+const EXPORT_TIMEOUT_MS = 15_000
 
 export function useDashboardPdfExport() {
   const store = useDashboardStore()
@@ -27,7 +28,9 @@ export function useDashboardPdfExport() {
     if (loading.value) return
     loading.value = true
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 6000)
+    // The server renders the report with a headless browser (cover and chapter
+    // maps included) within its own timeout: give it room before giving up.
+    const timer = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS)
     toast.add({
       severity: "info",
       summary: "Génération du rapport en cours...",
@@ -35,7 +38,11 @@ export function useDashboardPdfExport() {
       life: 0
     })
     try {
-      const blob = await exportDashboardPdf(store.currentScope, controller.signal)
+      const blob = await exportDashboardPdf(
+        store.currentScope,
+        controller.signal,
+        store.currentCoverSnapshot
+      )
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url

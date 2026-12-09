@@ -41,3 +41,9 @@ client_secret= {{ vault_github_oauth_client_secret }}
 
 [media]
 media_root={{backend_media_path}}
+
+[pdf_export]
+# Time given to the headless browser to load the print page and get it ready.
+# The cover shows a map snapshot, rendered on the server when the client did
+# not send its own: a few seconds on top of the data.
+timeout_s=20

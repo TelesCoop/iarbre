@@ -1,6 +1,6 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
-import type { DashboardData, DashboardScale } from "@/types/dashboard"
+import type { DashboardBbox, DashboardData, DashboardScale } from "@/types/dashboard"
 import { fetchDashboard, fetchDashboardForZone } from "@/services/dashboardService"
 import { useZoneStore } from "@/stores/zone"
 import type { ZonePolygon } from "@/stores/zone"
@@ -8,6 +8,11 @@ import type { ZonePolygon } from "@/stores/zone"
 interface CityOption {
   code: string
   name: string
+}
+
+export interface CoverSnapshot {
+  bbox: DashboardBbox
+  dataUrl: string
 }
 
 export const useDashboardStore = defineStore("dashboard", () => {
@@ -20,9 +25,15 @@ export const useDashboardStore = defineStore("dashboard", () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  const selectedCity = computed(() => {
-    if (!selectedCityCode.value) return null
-    return cities.value.find((c) => c.code === selectedCityCode.value) ?? null
+  const selectedCity = computed<CityOption | null>(() => {
+    const code = selectedCityCode.value
+    if (!code) return null
+    const fromList = cities.value.find((c) => c.code === code)
+    if (fromList) return fromList
+    // The list may not be loaded yet (page opened directly on a city): the
+    // dashboard payload itself names the city.
+    const fromData = dashboardData.value?.city
+    return fromData && fromData.code === code ? { code: fromData.code, name: fromData.name } : null
   })
 
   const hasZone = computed(() => zoneStore.drawnGeometry !== null)
@@ -59,10 +70,9 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
       dashboardData.value = result.data ?? null
 
-      if (!isZone && result.data && cities.value.length === 0) {
-        const divisions = result.data.plantability.distributionByDivision
-        cities.value = divisions
-          .map((d) => ({ code: d.code, name: d.name }))
+      if (result.data?.cities) {
+        cities.value = result.data.cities
+          .map((c) => ({ code: c.code, name: c.name }))
           .sort((a, b) => a.name.localeCompare(b.name))
       }
     } finally {
@@ -87,6 +97,22 @@ export const useDashboardStore = defineStore("dashboard", () => {
     }
     fetchDashboardData()
   }
+
+  // Map snapshot rendered by the cover map component for the current
+  // territory, reused by every map instance and handed over to the report.
+  const coverSnapshot = ref<CoverSnapshot | null>(null)
+
+  function setCoverSnapshot(snapshot: CoverSnapshot | null) {
+    coverSnapshot.value = snapshot
+  }
+
+  /** The snapshot, when it matches the territory currently displayed */
+  const currentCoverSnapshot = computed(() => {
+    const bbox = dashboardData.value?.territoryBbox
+    const snapshot = coverSnapshot.value
+    if (!bbox || !snapshot) return null
+    return snapshot.bbox.every((value, i) => value === bbox[i]) ? snapshot : null
+  })
 
   const currentScope = computed(() => ({
     scale: selectedScale.value,
@@ -117,6 +143,9 @@ export const useDashboardStore = defineStore("dashboard", () => {
     selectedCity,
     hasZone,
     currentScope,
+    coverSnapshot,
+    currentCoverSnapshot,
+    setCoverSnapshot,
     fetchDashboardData,
     setScale,
     setCity,
