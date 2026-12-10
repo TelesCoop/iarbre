@@ -2,6 +2,31 @@
 
 Cette page décrit l'API DjangoREST (application `api` pour le backend). Elle sert de référence pour le frontend, pour les intégrations SIG.
 
+### Adresses
+
+| Préfixe              | Contenu                                                                                                         | Fichier                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `/api/v1/`           | **API publique** : contrat stable, utilisable par des tiers. Un changement cassant demande une nouvelle version | `back/api/urls/public.py`   |
+| `/api/app/`          | **Routes internes** au frontend, sans garantie de stabilité                                                     | `back/api/urls/app.py`      |
+| `/api/health-check/` | Supervision                                                                                                     | `back/api/urls/__init__.py` |
+
+Les chemins de cette page sont relatifs à `/api/v1/`, sauf dans la partie [Routes internes](#routes-internes) où ils sont relatifs à `/api/app/`.
+
+`/api/wfs/`, `/api/wms/` et `/api/rasters/{raster_type}/` restent servis à leur ancienne adresse (même vue, sans redirection) : ces URL ont pu être enregistrées dans des projets QGIS ou partagées. Les accès WFS et WMS, anciennes adresses comprises, sont suivis dans Matomo.
+
+### Schéma OpenAPI
+
+L'API publique est décrite par un schéma OpenAPI 3 généré par `drf-spectacular` :
+
+- `/api/v1/schema/` : schéma (YAML, `?format=json` pour du JSON) ;
+- `/api/v1/docs/` : Swagger UI, dont les fichiers JS/CSS sont servis par nos fichiers statiques (`drf-spectacular-sidecar`, aucun CDN).
+
+Seules les routes `/api/v1/` y figurent (filtre `api.schema.public_endpoints_only`). Le WFS (`django-gisserver`, hors DRF) n'y est pas : il se décrit lui-même par `GetCapabilities`. Les vues publiques sont annotées avec `@extend_schema` ; pour vérifier le schéma après une modification :
+
+```bash
+python manage.py spectacular --validate --fail-on-warn --file /dev/null
+```
+
 ### Casse des clés JSON
 
 Le renderer par défaut est `djangorestframework_camel_case` :
@@ -23,12 +48,24 @@ Un polygone envoyé sans SRID est considéré en EPSG:4326.
 
 ### Limites
 
-- Polygones (`in-polygon`) : surface maximale **5 km²** et **100 sommets** maximum (`back/api/utils/polygon.py`).
-- Throttling : seul `POST /short-links/` est limité, à **10 requêtes/minute** par IP anonyme.
+- Polygones (`in-polygon`) : surface maximale **5 km²** et **100 sommets** maximum (`back/api/services/polygon.py`).
+- Throttling, par IP (`back/api/throttling.py`, taux dans `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`) :
+  - `POST /api/v1/tiles/<datatype>/in-polygon/` et `POST /api/v1/dashboard/in-polygon/` : **30 requêtes/minute** (limite partagée) ;
+  - `POST /api/app/feedback/` et `POST /api/app/short-links/` : **10 requêtes/minute** (limite partagée) ;
+  - `POST /api/app/dashboard/export-pdf/` : **2 requêtes/minute** et **20 requêtes/heure**.
+
+  Au-delà, l'API répond `429`. Les IP du serveur (`THROTTLE_EXEMPT_IPS`) ne sont pas limitées : le navigateur headless de l'export PDF appelle l'API depuis le serveur.
 
 ### Cache
 
-Beaucoup de vues GET sont mises en cache côté serveur (`cache_page`, cache fichier). La durée est indiquée pour chaque route.
+Le seul cache des réponses est celui de nginx (zone `api_cache`, `deploy/telescoop-deploy/tasks/templates/nginx.conf.j2`), vidé à chaque import de données. Les vues GET déclarent leur cache avec le décorateur `http_cache` (`back/api/http_cache.py`), uniquement sur les réponses `200` :
+
+- `X-Accel-Expires` : durée de conservation par nginx, **30 jours** par défaut. nginx lit cet en-tête en priorité et ne le transmet pas au client ;
+- `Cache-Control: public, max-age` : durée de conservation par le navigateur, **1 heure** par défaut (une purge côté serveur n'atteint pas les navigateurs).
+
+Routes décorées : tuiles (MVT, hauteur de végétation, réseaux, PET et ombre), `tiles/{datatype}/{id}/`, `dashboard/`, `boundaries/cities/`, `qpv/`, `public-buildings/`, `metadata/`, `wfs/` et `wms/`. `cities/`, `iris/` et `rasters/` ne sont pas décorées mais nginx les garde aussi 30 jours (`proxy_cache_valid`). nginx ne met en cache que les chemins listés dans sa configuration : une nouvelle route décorée par `http_cache` doit y être ajoutée.
+
+Le cache Django ne contient jamais de réponses de l'API publique, seulement des valeurs internes : compteurs de throttling, scopes d'export PDF, emprises des couches WMS et tuiles du proxy orthophoto (6 mois).
 
 ### Codes d'erreur
 
@@ -73,7 +110,7 @@ Liste des communes de la Métropole avec leurs statistiques agrégées. Lyon est
 | `geometry__intersects` | string | Point `lng,lat` en EPSG:4326, renvoie la commune qui le contient |
 
 ```bash
-curl "https://carte.iarbre.fr/api/cities/?geometry__intersects=4.835,45.76"
+curl "https://carte.iarbre.fr/api/v1/cities/?geometry__intersects=4.835,45.76"
 ```
 
 ```json
@@ -139,7 +176,7 @@ Un IRIS par son identifiant interne.
 
 ### `GET /boundaries/cities/`
 
-Contours des communes en GeoJSON (`FeatureCollection`), propriétés `code` et `name`. Cache : 30 jours.
+Contours des communes en GeoJSON (`FeatureCollection`), propriétés `code` et `name`.
 
 ---
 
@@ -147,7 +184,7 @@ Contours des communes en GeoJSON (`FeatureCollection`), propriétés `code` et `
 
 ### `GET /dashboard/`
 
-Tableau de bord agrégé pour la Métropole, une commune ou un IRIS. Cache : 1 heure.
+Tableau de bord agrégé pour la Métropole, une commune ou un IRIS.
 
 | Paramètre   | Type   | Description                             |
 | ----------- | ------ | --------------------------------------- |
@@ -226,7 +263,7 @@ Même réponse que `GET /dashboard/`, calculée sur un polygone dessiné. `city`
 Corps : une géométrie GeoJSON `Polygon` en EPSG:4326 (voir [Limites](#limites)).
 
 ```bash
-curl -X POST "https://carte.iarbre.fr/api/dashboard/in-polygon/" \
+curl -X POST "https://carte.iarbre.fr/api/v1/dashboard/in-polygon/" \
   -H "Content-Type: application/json" \
   -d '{"type":"Polygon","coordinates":[[[4.834,45.759],[4.836,45.759],[4.836,45.761],[4.834,45.761],[4.834,45.759]]]}'
 ```
@@ -256,18 +293,6 @@ Corps : une géométrie GeoJSON `Polygon` en EPSG:4326.
 | `plantability_vulnerability` | Union des deux                                                                               |
 
 Erreurs : `400` (datatype ou polygone invalide), `404` si aucune tuile n'intersecte le polygone.
-
-### `GET /tiles/{datatype}/{id}/`
-
-Détail d'un élément identifié par l'`id` présent dans les propriétés des tuiles MVT. Cache : 24 heures.
-
-| `datatype`                       | Champs                                                                                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `plantability`                   | `id`, `plantabilityNormalizedIndice`, `plantabilityIndice`, `details` (part de chaque facteur sur la tuile), `geolevel`, `datatype` |
-| `vulnerability`                  | `id`, indices `vulnerabilityIndex*`, `expoIndex*`, `capafIndex*`, `sensibiltyIndex*` (jour/nuit), `details`, géométries             |
-| `lcz`                            | `id`, `lczIndex`, `lczDescription`, `details`, géométries                                                                           |
-| `vegestrate`                     | `id`, `indice` (strate), `surface`, `geolevel`, `datatype`                                                                          |
-| `biosphere_functional_integrity` | `id`, `indice`                                                                                                                      |
 
 ### `GET /tiles/vegetation-height/value/`
 
@@ -314,7 +339,7 @@ Répartition de l'occupation du sol dans un rayon de 500 m autour d'un point.
 
 ### `GET /tiles/{geolevel}/{datatype}/{z}/{x}/{y}.mvt`
 
-Tuiles vectorielles Mapbox Vector Tile pré-générées (`application/x-protobuf`). Cache : 24 heures. `404` si la tuile n'existe pas.
+Tuiles vectorielles Mapbox Vector Tile pré-générées (`application/x-protobuf`). `404` si la tuile n'existe pas.
 Sert pour afficher sur une carte MapLibre ou autre mais sinon sans doute peu utile.
 
 Le nom de la couche dans la tuile est `{geolevel}--{datatype}`.
@@ -328,25 +353,27 @@ Le nom de la couche dans la tuile est `{geolevel}--{datatype}`.
 | `cadastre` / `cadastre`                                             | `id`, `parcel_id`, `city_code`, `section`, `numero`, `surface`                  |
 | `biosphere_functional_integrity` / `biosphere_functional_integrity` | `id`, `indice`                                                                  |
 
+### `GET /tiles/networks/{z}/{x}/{y}.mvt`
+
+Tuiles vectorielles des réseaux souterrains (`application/x-protobuf`), générées à la volée à partir des emprises importées. Zooms 15 à 17 uniquement : `404` en dehors. Une tuile sans réseau renvoie une réponse vide.
+
+Le nom de la couche dans la tuile est `networks--networks`. Chaque entité porte une propriété `network` : `gaz`, `enedis_bt` (réseau électrique souterrain basse tension) ou `rcu` (réseau de chaleur urbain).
+
 ### `GET /tiles/vegetation-height/{z}/{x}/{y}.png`
 
-Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la volée. Cache : 24 heures.
+Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la volée.
 
 | Paramètre | Valeurs                                                                                                              |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | `kind`    | `class` (défaut) : pixels colorés par classe. `raw` : hauteur encodée en Terrarium (`R * 256 + G + B / 256 - 32768`) |
 
-### `GET /orthophoto/{z}/{x}/{y}.png`
-
-Proxy des orthophotos de la Métropole de Lyon en tuiles XYZ. Cache : 6 mois. `404` si le service amont échoue.
-
 ### `GET /qpv/`
 
-Quartiers prioritaires de la politique de la ville en GeoJSON (`FeatureCollection`). Propriétés : `metadata`, `factor`. Cache : 24 heures.
+Quartiers prioritaires de la politique de la ville en GeoJSON (`FeatureCollection`). Propriétés : `metadata`, `factor`.
 
 ### `GET /public-buildings/`
 
-Bâtiments publics (IGN BD TOPO, écoles privées exclues, et crèches publiques de Grand Lyon) en GeoJSON (`FeatureCollection`), coordonnées arrondies à 6 décimales. Les emprises fictives de BD TOPO et les crèches sont des `Point`, les autres des `Polygon`/`MultiPolygon`. Cache : 24 heures. Données importées par `python manage.py import_public_buildings`.
+Bâtiments publics (IGN BD TOPO, écoles privées exclues, et crèches publiques de Grand Lyon) en GeoJSON (`FeatureCollection`), coordonnées arrondies à 6 décimales. Les emprises fictives de BD TOPO et les crèches sont des `Point`, les autres des `Polygon`/`MultiPolygon`. Données importées par `python manage.py import_public_buildings`.
 
 | Propriété           | Description                                                                                                                                                                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -390,7 +417,7 @@ Flux OGC WFS (`django-gisserver`) pour QGIS et autres clients SIG.
 Projections : EPSG:2154 (défaut), EPSG:3857 (`SRSNAME`). Requêtes standards (`GetCapabilities`, `DescribeFeatureType`, `GetFeature` avec `BBOX`, `FILTER`, `COUNT`, `STARTINDEX`), plus `REQUEST=GetTypes` qui renvoie la liste des couches en JSON et `CITY_CODE=<code INSEE>` qui filtre `iarbre:plantability` par commune (pour Lyon, code d'arrondissement 69381 à 69389, 69123 ne renvoie rien).
 
 ```bash
-curl "https://carte.iarbre.fr/api/wfs/?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=iarbre:plantability&BBOX=842000,6518000,843000,6519000&COUNT=100&OUTPUTFORMAT=geojson"
+curl "https://carte.iarbre.fr/api/v1/wfs/?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=iarbre:plantability&BBOX=842000,6518000,843000,6519000&COUNT=100&OUTPUTFORMAT=geojson"
 ```
 
 ### `GET /wms/`
@@ -399,7 +426,7 @@ Flux OGC WMS 1.1.1 / 1.3.0 sur les GeoTIFF présents dans `media/rasters/WMS/`.
 
 | `REQUEST`         | Réponse                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GetCapabilities` | XML des capacités (cache 1 heure)                                                                             |
+| `GetCapabilities` | XML des capacités                                                                                             |
 | `GetMap`          | Image PNG. Paramètres `LAYERS`, `BBOX`, `CRS` (1.3.0) ou `SRS` (1.1.1), `WIDTH`, `HEIGHT`, `FORMAT=image/png` |
 | `GetLayers`       | Liste JSON `[{"name": "iarbre:lcz", "title": "lcz"}]`                                                         |
 
@@ -407,7 +434,37 @@ Ordre des axes du `BBOX` : en WMS 1.3.0 avec EPSG:4326, `min_lat,min_lon,max_lat
 
 ---
 
-## Application
+## Métadonnées
+
+### `GET /metadata/`
+
+Date de génération des données : `{"generationDate": "2026-10"}`.
+
+---
+
+## Routes internes
+
+Montées sur `/api/app/`. Elles servent le frontend uniquement : pas de garantie de stabilité, origines CORS restreintes.
+
+### `GET /tiles/{datatype}/{id}/`
+
+Détail d'un élément identifié par l'`id` présent dans les propriétés des tuiles MVT. Interne car cet `id` est une clé de base qui change à chaque import de données.
+
+| `datatype`                       | Champs                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `plantability`                   | `id`, `plantabilityNormalizedIndice`, `plantabilityIndice`, `details` (part de chaque facteur sur la tuile), `geolevel`, `datatype` |
+| `vulnerability`                  | `id`, indices `vulnerabilityIndex*`, `expoIndex*`, `capafIndex*`, `sensibiltyIndex*` (jour/nuit), `details`, géométries             |
+| `lcz`                            | `id`, `lczIndex`, `lczDescription`, `details`, géométries                                                                           |
+| `vegestrate`                     | `id`, `indice` (strate), `surface`, `geolevel`, `datatype`                                                                          |
+| `biosphere_functional_integrity` | `id`, `indice`                                                                                                                      |
+
+### `GET /orthophoto/{z}/{x}/{y}.png`
+
+Proxy des orthophotos de la Métropole de Lyon en tuiles XYZ. Cache Django : 6 mois (non mis en cache par nginx). Interne : un tiers doit interroger directement le service de la Métropole. `404` si le service amont échoue.
+
+### `GET /tiles/pet/{z}/{x}/{y}.png`, `GET /tiles/shadow/{z}/{x}/{y}.png`
+
+Tuiles raster horaires (température ressentie PET, ombrage), expérimentales. Paramètres `hour`, et `year` pour PET.
 
 ### `POST /feedback/`
 
@@ -417,7 +474,7 @@ Corps : `{"email": "optionnel@exemple.fr", "feedback": "texte"}`. Réponse `201`
 
 ### `POST /short-links/`
 
-Crée (ou retrouve) un lien court vers un chemin de la carte. Limité à 10 requêtes/minute.
+Crée (ou retrouve) un lien court vers un chemin de la carte. Limité à 10 requêtes/minute (partagé avec `feedback/`).
 
 Corps : `{"path": "/plantability/14/45.76/4.83?layers=qpv"}`. Le chemin doit commencer par `/` (pas `//`) et faire au plus 2000 caractères.
 
@@ -433,13 +490,13 @@ Génère le PDF du tableau de bord (`application/pdf`, pièce jointe `rapport.pd
 
 ### `GET /dashboard/export-scope/{token}/`
 
-Usage interne au rendu PDF : renvoie le scope stocké, `404` après expiration.
+Usage interne au rendu PDF : renvoie le scope stocké, `404` après expiration. Réservé au serveur (permission `IsServer`, `back/api/permissions.py`) : seules les IP de `THROTTLE_EXEMPT_IPS`, celles du navigateur headless, y ont accès, les autres reçoivent `403`.
 
-### `GET /metadata/`
+---
 
-Date de génération des données : `{"generationDate": "2026-10"}`. Cache : 24 heures.
+## Supervision
 
-### `GET /health-check/`
+### `GET /api/health-check/`
 
 Vérifie la connexion à la base. Réponse `"OK"`.
 
