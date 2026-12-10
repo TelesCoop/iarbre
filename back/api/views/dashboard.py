@@ -68,9 +68,9 @@ def _dashboard_response(data: dict) -> Response:
 class DashboardView(APIView):
     """Aggregated dashboard data for the metropole, a city, or an IRIS zone.
 
-    GET /api/dashboard/                        -> metropole (all cities)
-    GET /api/dashboard/?city_code=69123        -> single city
-    GET /api/dashboard/?iris_code=691230101    -> single IRIS
+    GET /api/v1/dashboard/                     -> metropole (all cities)
+    GET /api/v1/dashboard/?city_code=69123     -> single city
+    GET /api/v1/dashboard/?iris_code=691230101 -> single IRIS
     """
 
     @method_decorator(http_cache())
@@ -111,7 +111,7 @@ class DashboardView(APIView):
 class DashboardPolygonView(APIView):
     """Aggregated dashboard data for a user-drawn polygon.
 
-    POST /api/dashboard/in-polygon/   body: GeoJSON Polygon
+    POST /api/v1/dashboard/in-polygon/   body: GeoJSON Polygon
     """
 
     throttle_classes = [PolygonThrottle]

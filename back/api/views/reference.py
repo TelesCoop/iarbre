@@ -56,8 +56,8 @@ class CityView(
 ):
     """ViewSet to list and retrieve cities with filtering by code.
 
-    Example: GET /api/cities/?code=69123
-    Example: GET /api/cities/?geometry__intersects=4.792,45.756
+    Example: GET /api/v1/cities/?code=69123
+    Example: GET /api/v1/cities/?geometry__intersects=4.792,45.756
     """
 
     queryset = City.objects.all()
@@ -85,8 +85,8 @@ class IrisView(
 ):
     """ViewSet to list and retrieve IRIS with filtering by code.
 
-    Example: GET /api/iris/?code=691230101
-    Example: GET /api/iris/?geometry__intersects=4.792,45.756
+    Example: GET /api/v1/iris/?code=691230101
+    Example: GET /api/v1/iris/?geometry__intersects=4.792,45.756
     """
 
     queryset = Iris.objects.all()

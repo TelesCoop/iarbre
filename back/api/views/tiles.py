@@ -269,7 +269,7 @@ class OrthophotoTileView(APIView):
     Converts XYZ tile coordinates to WMS GetMap requests against
     the Grand Lyon orthophoto WMS service.
 
-    Example: GET /api/orthophoto/14/8345/5765.png
+    Example: GET /api/app/orthophoto/14/8345/5765.png
     """
 
     @method_decorator(cache_page(ORTHOPHOTO_CACHE_DURATION, cache="orthophoto"))

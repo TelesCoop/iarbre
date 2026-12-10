@@ -283,8 +283,8 @@ class IArbreWMSView(APIView):
     """OGC WMS 1.1.1 / 1.3.0 endpoint serving raster layers.
 
     Supported requests:
-        GET /api/wms/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities
-        GET /api/wms/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap
+        GET /api/v1/wms/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities
+        GET /api/v1/wms/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap
             &LAYERS=iarbre:lcz
             &BBOX=45.5,4.7,46.0,5.2&CRS=EPSG:4326
             &WIDTH=800&HEIGHT=600&FORMAT=image/png
@@ -548,7 +548,7 @@ class FileDownloadView(APIView):
     },
 )
 class RasterDownloadView(FileDownloadView):
-    """Download raster files (GeoTIFF). Example: ``GET /api/rasters/plantability/``."""
+    """Download raster files (GeoTIFF). Example: ``GET /api/v1/rasters/plantability/``."""
 
     file_map = RASTER_MAP
     download_content_type = "image/tiff"
