@@ -58,7 +58,14 @@ Un polygone envoyé sans SRID est considéré en EPSG:4326.
 
 ### Cache
 
-Beaucoup de vues GET sont mises en cache côté serveur (`cache_page`, cache fichier). La durée est indiquée pour chaque route.
+Le seul cache des réponses est celui de nginx (zone `api_cache`, `deploy/telescoop-deploy/tasks/templates/nginx.conf.j2`), vidé à chaque import de données. Les vues GET déclarent leur cache avec le décorateur `http_cache` (`back/api/http_cache.py`), uniquement sur les réponses `200` :
+
+- `X-Accel-Expires` : durée de conservation par nginx, **30 jours** par défaut. nginx lit cet en-tête en priorité et ne le transmet pas au client ;
+- `Cache-Control: public, max-age` : durée de conservation par le navigateur, **1 heure** par défaut (une purge côté serveur n'atteint pas les navigateurs).
+
+Routes décorées : tuiles (MVT, hauteur de végétation, réseaux, PET et ombre), `tiles/{datatype}/{id}/`, `dashboard/`, `boundaries/cities/`, `qpv/`, `public-buildings/`, `metadata/`, `wfs/` et `wms/`. `cities/`, `iris/` et `rasters/` ne sont pas décorées mais nginx les garde aussi 30 jours (`proxy_cache_valid`). nginx ne met en cache que les chemins listés dans sa configuration : une nouvelle route décorée par `http_cache` doit y être ajoutée.
+
+Le cache Django ne contient jamais de réponses de l'API publique, seulement des valeurs internes : compteurs de throttling, scopes d'export PDF, emprises des couches WMS et tuiles du proxy orthophoto (6 mois).
 
 ### Codes d'erreur
 
@@ -169,7 +176,7 @@ Un IRIS par son identifiant interne.
 
 ### `GET /boundaries/cities/`
 
-Contours des communes en GeoJSON (`FeatureCollection`), propriétés `code` et `name`. Cache : 30 jours.
+Contours des communes en GeoJSON (`FeatureCollection`), propriétés `code` et `name`.
 
 ---
 
@@ -177,7 +184,7 @@ Contours des communes en GeoJSON (`FeatureCollection`), propriétés `code` et `
 
 ### `GET /dashboard/`
 
-Tableau de bord agrégé pour la Métropole, une commune ou un IRIS. Cache : 1 heure.
+Tableau de bord agrégé pour la Métropole, une commune ou un IRIS.
 
 | Paramètre   | Type   | Description                             |
 | ----------- | ------ | --------------------------------------- |
@@ -332,7 +339,7 @@ Répartition de l'occupation du sol dans un rayon de 500 m autour d'un point.
 
 ### `GET /tiles/{geolevel}/{datatype}/{z}/{x}/{y}.mvt`
 
-Tuiles vectorielles Mapbox Vector Tile pré-générées (`application/x-protobuf`). Cache : 24 heures. `404` si la tuile n'existe pas.
+Tuiles vectorielles Mapbox Vector Tile pré-générées (`application/x-protobuf`). `404` si la tuile n'existe pas.
 Sert pour afficher sur une carte MapLibre ou autre mais sinon sans doute peu utile.
 
 Le nom de la couche dans la tuile est `{geolevel}--{datatype}`.
@@ -354,7 +361,7 @@ Le nom de la couche dans la tuile est `networks--networks`. Chaque entité porte
 
 ### `GET /tiles/vegetation-height/{z}/{x}/{y}.png`
 
-Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la volée. Cache : 24 heures.
+Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la volée.
 
 | Paramètre | Valeurs                                                                                                              |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -362,11 +369,11 @@ Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la vol�
 
 ### `GET /qpv/`
 
-Quartiers prioritaires de la politique de la ville en GeoJSON (`FeatureCollection`). Propriétés : `metadata`, `factor`. Cache : 24 heures.
+Quartiers prioritaires de la politique de la ville en GeoJSON (`FeatureCollection`). Propriétés : `metadata`, `factor`.
 
 ### `GET /public-buildings/`
 
-Bâtiments publics (IGN BD TOPO, écoles privées exclues, et crèches publiques de Grand Lyon) en GeoJSON (`FeatureCollection`), coordonnées arrondies à 6 décimales. Les emprises fictives de BD TOPO et les crèches sont des `Point`, les autres des `Polygon`/`MultiPolygon`. Cache : 24 heures. Données importées par `python manage.py import_public_buildings`.
+Bâtiments publics (IGN BD TOPO, écoles privées exclues, et crèches publiques de Grand Lyon) en GeoJSON (`FeatureCollection`), coordonnées arrondies à 6 décimales. Les emprises fictives de BD TOPO et les crèches sont des `Point`, les autres des `Polygon`/`MultiPolygon`. Données importées par `python manage.py import_public_buildings`.
 
 | Propriété           | Description                                                                                                                                                                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -419,7 +426,7 @@ Flux OGC WMS 1.1.1 / 1.3.0 sur les GeoTIFF présents dans `media/rasters/WMS/`.
 
 | `REQUEST`         | Réponse                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GetCapabilities` | XML des capacités (cache 1 heure)                                                                             |
+| `GetCapabilities` | XML des capacités                                                                                             |
 | `GetMap`          | Image PNG. Paramètres `LAYERS`, `BBOX`, `CRS` (1.3.0) ou `SRS` (1.1.1), `WIDTH`, `HEIGHT`, `FORMAT=image/png` |
 | `GetLayers`       | Liste JSON `[{"name": "iarbre:lcz", "title": "lcz"}]`                                                         |
 
@@ -431,7 +438,7 @@ Ordre des axes du `BBOX` : en WMS 1.3.0 avec EPSG:4326, `min_lat,min_lon,max_lat
 
 ### `GET /metadata/`
 
-Date de génération des données : `{"generationDate": "2026-10"}`. Cache : 24 heures.
+Date de génération des données : `{"generationDate": "2026-10"}`.
 
 ---
 
@@ -441,7 +448,7 @@ Montées sur `/api/app/`. Elles servent le frontend uniquement : pas de garantie
 
 ### `GET /tiles/{datatype}/{id}/`
 
-Détail d'un élément identifié par l'`id` présent dans les propriétés des tuiles MVT. Interne car cet `id` est une clé de base qui change à chaque import de données. Cache : 24 heures.
+Détail d'un élément identifié par l'`id` présent dans les propriétés des tuiles MVT. Interne car cet `id` est une clé de base qui change à chaque import de données.
 
 | `datatype`                       | Champs                                                                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -453,7 +460,7 @@ Détail d'un élément identifié par l'`id` présent dans les propriétés des 
 
 ### `GET /orthophoto/{z}/{x}/{y}.png`
 
-Proxy des orthophotos de la Métropole de Lyon en tuiles XYZ. Cache : 6 mois. Interne : un tiers doit interroger directement le service de la Métropole. `404` si le service amont échoue.
+Proxy des orthophotos de la Métropole de Lyon en tuiles XYZ. Cache Django : 6 mois (non mis en cache par nginx). Interne : un tiers doit interroger directement le service de la Métropole. `404` si le service amont échoue.
 
 ### `GET /tiles/pet/{z}/{x}/{y}.png`, `GET /tiles/shadow/{z}/{x}/{y}.png`
 
@@ -483,7 +490,7 @@ Génère le PDF du tableau de bord (`application/pdf`, pièce jointe `rapport.pd
 
 ### `GET /dashboard/export-scope/{token}/`
 
-Usage interne au rendu PDF : renvoie le scope stocké, `404` après expiration.
+Usage interne au rendu PDF : renvoie le scope stocké, `404` après expiration. Réservé au serveur (permission `IsServer`, `back/api/permissions.py`) : seules les IP de `THROTTLE_EXEMPT_IPS`, celles du navigateur headless, y ont accès, les autres reçoivent `403`.
 
 ---
 
