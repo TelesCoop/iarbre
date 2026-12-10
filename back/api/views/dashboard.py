@@ -4,13 +4,13 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.constants import ONE_HOUR
+from api.http_cache import http_cache
+from api.permissions import IsServer
 from api.schema import (
     ERROR_RESPONSE,
     NOT_FOUND_RESPONSE,
@@ -73,7 +73,7 @@ class DashboardView(APIView):
     GET /api/dashboard/?iris_code=691230101    -> single IRIS
     """
 
-    @method_decorator(cache_page(ONE_HOUR))
+    @method_decorator(http_cache())
     def get(self, request, *args, **kwargs):
         city_code = request.query_params.get("city_code")
         iris_code = request.query_params.get("iris_code")
@@ -134,6 +134,8 @@ class DashboardPolygonView(APIView):
 
 class DashboardExportScopeView(APIView):
     """Scope of a pending PDF export, read back by the headless browser."""
+
+    permission_classes = [IsServer]
 
     def get(self, request, token, *args, **kwargs):
         scope = get_export_scope(token)

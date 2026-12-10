@@ -5,7 +5,6 @@ import logging
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from drf_spectacular.utils import (
     OpenApiParameter,
     PolymorphicProxySerializer,
@@ -17,7 +16,8 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.constants import ONE_DAY, DataType, FrontendDataType
+from api.http_cache import http_cache
+from api.constants import DataType, FrontendDataType
 from api.serializers.serializers import (
     BiosphereFunctionalIntegritySerializer,
     LczSerializer,
@@ -114,7 +114,7 @@ class TileDetailsView(generics.RetrieveAPIView):
             raise Http404
         return DATATYPE_MODEL_MAP[instance]
 
-    @method_decorator(cache_page(ONE_DAY))
+    @method_decorator(http_cache())
     def get(self, request, datatype, id, *args, **kwargs):
         try:
             instance = get_object_or_404(DATATYPE_MODEL_MAP[datatype], id=id)

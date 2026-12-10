@@ -20,17 +20,35 @@ class ExportScopeStoreTest(SimpleTestCase):
         self.assertIsNone(get_export_scope("does-not-exist"))
 
 
+SERVER_IP = "203.0.113.7"
+
+
+@override_settings(THROTTLE_EXEMPT_IPS=[SERVER_IP])
 class ExportScopeViewTest(APISimpleTestCase):
-    def test_returns_stored_scope(self):
+    def setUp(self):
         token = store_export_scope({"scale": "metropole"})
-        url = reverse("dashboard-export-scope", args=[token])
-        response = self.client.get(url)
+        self.url = reverse("dashboard-export-scope", args=[token])
+
+    def test_returns_stored_scope(self):
+        response = self.client.get(self.url, HTTP_X_FORWARDED_FOR=SERVER_IP)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"scale": "metropole"})
 
     def test_unknown_token_returns_404(self):
         url = reverse("dashboard-export-scope", args=["nope"])
-        self.assertEqual(self.client.get(url).status_code, 404)
+        response = self.client.get(url, HTTP_X_FORWARDED_FOR=SERVER_IP)
+        self.assertEqual(response.status_code, 404)
+
+    def test_other_ip_is_forbidden(self):
+        response = self.client.get(self.url, HTTP_X_FORWARDED_FOR="198.51.100.1")
+        self.assertEqual(response.status_code, 403)
+
+    def test_spoofed_server_ip_is_forbidden(self):
+        """A client cannot claim the server IP: nginx appends the real one."""
+        response = self.client.get(
+            self.url, HTTP_X_FORWARDED_FOR=f"{SERVER_IP}, 198.51.100.1"
+        )
+        self.assertEqual(response.status_code, 403)
 
 
 class ExportPdfViewTest(APISimpleTestCase):

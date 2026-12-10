@@ -5,13 +5,12 @@ import json
 from django.contrib.gis.db.models.functions import AsGeoJSON, Transform
 from django.contrib.gis.serializers import geojson
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, mixins, viewsets
 from rest_framework.response import Response
 
-from api.constants import ONE_DAY, ONE_MONTH
+from api.http_cache import http_cache
 from api.filters import CityFilterSet, IrisFilterSet
 from api.schema import GEOJSON_FEATURE_COLLECTION, TAG_REFERENCE, TAG_MAP_LAYERS
 from api.serializers.serializers import CitySerializer, IrisSerializer
@@ -106,7 +105,7 @@ class CityBoundaryView(generics.ListAPIView):
     def get_queryset(self):
         return City.objects.all()
 
-    @method_decorator(cache_page(ONE_MONTH))
+    @method_decorator(http_cache())
     def get(self, request, *args, **kwargs):
         return _geojson_response(self.get_queryset(), fields=("code", "name"))
 
@@ -121,7 +120,7 @@ class QPVListView(generics.ListAPIView):
     def get_queryset(self):
         return Data.objects.filter(factor="QPV")
 
-    @method_decorator(cache_page(ONE_DAY))
+    @method_decorator(http_cache())
     def get(self, request, *args, **kwargs):
         return _geojson_response(
             self.get_queryset(), fields=("id", "metadata", "factor")
@@ -148,7 +147,7 @@ class PublicBuildingListView(generics.ListAPIView):
             )
         ).values("id", "geojson", *PUBLIC_BUILDING_PROPERTIES)
 
-    @method_decorator(cache_page(ONE_DAY))
+    @method_decorator(http_cache())
     def get(self, request, *args, **kwargs):
         features = [
             {

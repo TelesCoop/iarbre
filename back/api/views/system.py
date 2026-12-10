@@ -2,14 +2,13 @@
 
 import django
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from telescoop_backup.backup import FILE_FORMAT, get_backups
 
-from api.constants import ONE_DAY
+from api.http_cache import http_cache
 from api.schema import TAG_METADATA
 
 
@@ -28,7 +27,7 @@ class HealthCheckView(APIView):
     ),
 )
 class MetadataView(APIView):
-    @method_decorator(cache_page(ONE_DAY))
+    @method_decorator(http_cache())
     def get(self, request):
         backups = get_backups(date_format=FILE_FORMAT)
         generation_date = backups[-1]["key"]["Key"].split("T")[0][:7]

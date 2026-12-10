@@ -7,8 +7,8 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 
 from django.conf import settings
 from django.contrib.gis.geos import Polygon
-from django.core.cache import cache
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.utils.decorators import method_decorator
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from gisserver.crs import CRS, CRS84, WEB_MERCATOR, WGS84
@@ -18,6 +18,7 @@ from gisserver.views import WFSView
 from rest_framework.views import APIView
 
 from api.constants import ONE_HOUR, PET_RASTERS, SHADOW_RASTER
+from api.http_cache import http_cache
 from api.schema import NOT_FOUND_RESPONSE, TAG_GEOSERVICES, binary_response
 from api.services.rasters import render_wms_png
 from api.services.wms import discover_layers, layer_bounds_wgs84
@@ -118,6 +119,7 @@ _biosphere_functional_integrity_qs = BiosphereFunctionalIntegrity.objects.only(
 )
 
 
+@method_decorator(http_cache(), name="dispatch")
 class IArbreWFSView(WFSView):
     accept_operations = {
         "WFS": {
@@ -235,7 +237,6 @@ class IArbreWFSView(WFSView):
 
 _XLINK = "http://www.w3.org/1999/xlink"
 _SUPPORTED_CRS = ("EPSG:4326", "EPSG:3857", "EPSG:2154")
-_CAPABILITIES_CACHE_TTL = ONE_HOUR
 _MAX_SIZE = 4096
 
 
@@ -266,7 +267,7 @@ _MAX_SIZE = 4096
     ],
     responses={
         (200, "text/xml"): OpenApiResponse(
-            OpenApiTypes.STR, description="GetCapabilities (cache 1 heure)"
+            OpenApiTypes.STR, description="GetCapabilities"
         ),
         **binary_response("image/png", "GetMap"),
         (200, "application/json"): OpenApiResponse(
@@ -293,6 +294,7 @@ class IArbreWMSView(APIView):
         All other CRS or WMS 1.1.1  -> lon/lat (west, south, east, north)
     """
 
+    @method_decorator(http_cache())
     def get(self, request):
         req_type = request.query_params.get("REQUEST", "").upper()
         version = request.query_params.get("VERSION", "1.3.0")
@@ -320,13 +322,8 @@ class IArbreWMSView(APIView):
 
     def _get_capabilities(self, request, version):
         # Advertise the URL the client actually called, so the view works
-        # under any mount point or alias. The URL is baked into the XML,
-        # hence part of the cache key.
+        # under any mount point or alias (nginx keys its cache on host + URL).
         base_url = request.build_absolute_uri(request.path)
-        cache_key = f"wms:capabilities:{version}:{base_url}"
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return HttpResponse(cached, content_type="text/xml; charset=utf-8")
 
         is_130 = version == "1.3.0"
         crs_tag = "CRS" if is_130 else "SRS"
@@ -409,7 +406,6 @@ class IArbreWMSView(APIView):
         xml_bytes = b'<?xml version="1.0" encoding="UTF-8"?>\n' + tostring(
             root, encoding="unicode"
         ).encode("utf-8")
-        cache.set(cache_key, xml_bytes, timeout=_CAPABILITIES_CACHE_TTL)
         return HttpResponse(xml_bytes, content_type="text/xml; charset=utf-8")
 
     def _get_map(self, request, version):

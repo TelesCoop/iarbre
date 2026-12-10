@@ -17,7 +17,8 @@ from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 
-from api.constants import ONE_DAY, ONE_MONTH, PET_RASTERS, SHADOW_RASTER, GeoLevel
+from api.http_cache import http_cache
+from api.constants import ONE_MONTH, PET_RASTERS, SHADOW_RASTER, GeoLevel
 from api.schema import NOT_FOUND_RESPONSE, TAG_MAP_LAYERS, binary_response
 from api.services.rasters import (
     TILE_SIZE,
@@ -104,7 +105,7 @@ class TileView(generics.RetrieveAPIView):
             tile_y=self.kwargs.get("y"),
         )
 
-    @method_decorator(cache_page(ONE_DAY))
+    @method_decorator(http_cache())
     def get(self, request, *args, **kwargs):
         try:
             return HttpResponse(
@@ -132,7 +133,7 @@ class RasterTileView(APIView):
     def render(self, data: np.ndarray, nodata, request) -> np.ndarray:
         raise NotImplementedError
 
-    @method_decorator(cache_page(ONE_DAY))
+    @method_decorator(http_cache())
     def get(self, request, z, x, y):
         raster_path = self.raster_path(request)
         if not raster_path.exists():
