@@ -18,8 +18,16 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 
 from api.http_cache import http_cache
-from api.constants import ONE_MONTH, PET_RASTERS, SHADOW_RASTER, GeoLevel
+from api.constants import (
+    NETWORKS_MAX_ZOOM,
+    NETWORKS_MIN_ZOOM,
+    ONE_MONTH,
+    PET_RASTERS,
+    SHADOW_RASTER,
+    GeoLevel,
+)
 from api.schema import NOT_FOUND_RESPONSE, TAG_MAP_LAYERS, binary_response
+from api.services.mvt import MVTGeneratorWorker
 from api.services.rasters import (
     TILE_SIZE,
     WMS_RASTER_DIR,
@@ -30,7 +38,7 @@ from api.services.rasters import (
     read_tile,
     vegetation_height_raster,
 )
-from iarbre_data.models import MVTTile
+from iarbre_data.models import MVTTile, Network
 from iarbre_data.utils.hourly_rasters import hour_raster_path
 from iarbre_data.utils.palettes import VEGESTRATE_COLOR_MAP
 
@@ -114,6 +122,44 @@ class TileView(generics.RetrieveAPIView):
         except MVTTile.DoesNotExist:
             logger.warning("MVTTile not found: %s", self.kwargs)
             raise Http404
+
+
+@extend_schema_view(get=extend_schema(operation_id="networks_tile"))
+@extend_schema(
+    tags=[TAG_MAP_LAYERS],
+    summary="Tuile vectorielle des réseaux souterrains (MVT)",
+    description=(
+        "Emprises des réseaux souterrains (gaz, électricité basse tension, réseau "
+        "de chaleur urbain), EPSG:3857, générées à la volée. Couche "
+        f"`networks--networks`, propriété `network`. Zooms {NETWORKS_MIN_ZOOM} à "
+        f"{NETWORKS_MAX_ZOOM} uniquement, `404` sinon."
+    ),
+    parameters=[
+        OpenApiParameter("z", OpenApiTypes.INT, OpenApiParameter.PATH),
+        *_XYZ_PARAMETERS,
+    ],
+    responses={
+        **binary_response("application/x-protobuf", "Tuile MVT (vide si aucun réseau)"),
+        404: NOT_FOUND_RESPONSE,
+    },
+)
+class NetworksTileView(APIView):
+    """Networks buffers as MVT, built on the fly from ``Network``.
+
+    Only zooms requested by the front are served, so that the cache stays bounded.
+
+    Example: GET /api/v1/tiles/networks/16/33470/23360.mvt
+    """
+
+    @method_decorator(http_cache())
+    def get(self, request, z, x, y):
+        if not NETWORKS_MIN_ZOOM <= z <= NETWORKS_MAX_ZOOM or max(x, y) >= 2**z:
+            raise Http404
+        worker = MVTGeneratorWorker(
+            Network.objects.all(), geolevel="networks", datatype="networks"
+        )
+        mvt_data = worker.build_tile(mercantile.Tile(x, y, z), z)
+        return HttpResponse(mvt_data or b"", content_type="application/x-protobuf")
 
 
 # --- Raster tiles from local GeoTIFFs -------------------------------------------

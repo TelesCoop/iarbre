@@ -34,6 +34,7 @@ from .spatial import (  # noqa: F401
 )
 from .system import HealthCheckView, MetadataView  # noqa: F401
 from .tiles import (  # noqa: F401
+    NetworksTileView,
     OrthophotoTileView,
     PetTileView,
     ShadowTileView,

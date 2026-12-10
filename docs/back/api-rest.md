@@ -346,6 +346,12 @@ Le nom de la couche dans la tuile est `{geolevel}--{datatype}`.
 | `cadastre` / `cadastre`                                             | `id`, `parcel_id`, `city_code`, `section`, `numero`, `surface`                  |
 | `biosphere_functional_integrity` / `biosphere_functional_integrity` | `id`, `indice`                                                                  |
 
+### `GET /tiles/networks/{z}/{x}/{y}.mvt`
+
+Tuiles vectorielles des réseaux souterrains (`application/x-protobuf`), générées à la volée à partir des emprises importées. Zooms 15 à 17 uniquement : `404` en dehors. Une tuile sans réseau renvoie une réponse vide.
+
+Le nom de la couche dans la tuile est `networks--networks`. Chaque entité porte une propriété `network` : `gaz`, `enedis_bt` (réseau électrique souterrain basse tension) ou `rcu` (réseau de chaleur urbain).
+
 ### `GET /tiles/vegetation-height/{z}/{x}/{y}.png`
 
 Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la volée. Cache : 24 heures.

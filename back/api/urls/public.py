@@ -17,6 +17,7 @@ from api.views import (
     IArbreWFSView,
     IArbreWMSView,
     IrisView,
+    NetworksTileView,
     MetadataView,
     PublicBuildingListView,
     QPVListView,
@@ -38,6 +39,11 @@ urlpatterns = [
         "tiles/<geolevel>/<datatype>/<zoom>/<x>/<y>.mvt",
         TileView.as_view(),
         name="retrieve-tile",
+    ),
+    path(
+        "tiles/networks/<int:z>/<int:x>/<int:y>.mvt",
+        NetworksTileView.as_view(),
+        name="networks-tile",
     ),
     path(
         "tiles/vegetation-height/<int:z>/<int:x>/<int:y>.png",

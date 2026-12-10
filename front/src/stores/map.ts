@@ -29,6 +29,8 @@ import {
   OverlayLayer,
   ALL_PUBLIC_BUILDING_CATEGORIES,
   PublicBuildingCategory,
+  ALL_NETWORKS,
+  Network,
   SelectionMode,
   DataTypeToGeolevel
 } from "@/utils/enum"
@@ -70,6 +72,7 @@ import {
 import {
   DEFAULT_HOUR,
   HOURLY_RASTERS,
+  HOURLY_RASTER_OPACITY,
   buildColorRamp,
   buildTileUrl,
   type Hour,
@@ -126,7 +129,10 @@ import {
   PUBLIC_BUILDING_CIRCLE_RADIUS,
   PUBLIC_BUILDING_SELECTED_CIRCLE_RADIUS,
   PUBLIC_BUILDING_CIRCLE_STROKE_COLOR,
-  PUBLIC_BUILDING_CIRCLE_STROKE_WIDTH
+  PUBLIC_BUILDING_CIRCLE_STROKE_WIDTH,
+  NETWORK_COLORS,
+  NETWORK_FILL_OPACITY,
+  NETWORKS_MIN_ZOOM
 } from "@/utils/mapLayers"
 import { getPicture, type PanoramaxPicture } from "maplibre-gl-panoramax"
 import {
@@ -165,6 +171,7 @@ export const useMapStore = defineStore("map", () => {
   const selectedMapStyle = ref<MapStyle>(DEFAULT_MAP_STYLE)
   const vulnerabilityMode = ref<VulnerabilityModeType>(VulnerabilityModeType.DAY)
   const currentZoom = ref<number>(14)
+  const currentBearing = ref<number>(0)
   const contextData = useContextData(selectedDataType)
   const showQPVLayer = ref<boolean>(false)
   const showBoundaryLayer = ref<boolean>(false)
@@ -182,6 +189,8 @@ export const useMapStore = defineStore("map", () => {
     ALL_PUBLIC_BUILDING_CATEGORIES
   )
   const selectedPublicBuilding = ref<(PublicBuildingProperties & { id: number }) | null>(null)
+  const showNetworksLayer = ref<boolean>(false)
+  const selectedNetworks = ref<Network[]>(ALL_NETWORKS)
   const selectionMode = ref<SelectionMode>(SelectionMode.POINT)
   const shapeEditing = ref<boolean>(false)
   const liveArea = ref<number | null>(null)
@@ -352,7 +361,7 @@ export const useMapStore = defineStore("map", () => {
           type: "color-relief",
           source: sourceId,
           paint: {
-            "color-relief-opacity": 0.6,
+            "color-relief-opacity": HOURLY_RASTER_OPACITY,
             "color-relief-color": buildColorRamp(
               hourlyRaster.classes,
               filteredValues.value as number[]
@@ -1438,11 +1447,14 @@ export const useMapStore = defineStore("map", () => {
     return toggleOverlayLayer(OverlayLayer.PUBLIC_BUILDINGS)
   }
 
+  const toggleValue = <T>(values: T[], value: T): T[] =>
+    values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
+
   const togglePublicBuildingCategory = (category: PublicBuildingCategory) => {
-    const categories = selectedPublicBuildingCategories.value
-    selectedPublicBuildingCategories.value = categories.includes(category)
-      ? categories.filter((c) => c !== category)
-      : [...categories, category]
+    selectedPublicBuildingCategories.value = toggleValue(
+      selectedPublicBuildingCategories.value,
+      category
+    )
 
     if (
       selectedPublicBuilding.value &&
@@ -1452,6 +1464,80 @@ export const useMapStore = defineStore("map", () => {
     }
 
     Object.values(mapInstancesByIds.value).forEach(applyPublicBuildingFilters)
+  }
+
+  const NETWORKS_SOURCE = "networks-source"
+  const NETWORKS_FILL_LAYER = "networks-fill"
+
+  const applyNetworkFilter = (mapInstance: Map) => {
+    if (!mapInstance.getLayer(NETWORKS_FILL_LAYER)) return
+    mapInstance.setFilter(NETWORKS_FILL_LAYER, [
+      "in",
+      ["get", "network"],
+      ["literal", selectedNetworks.value]
+    ])
+  }
+
+  const addNetworksLayer = (mapInstance: Map) => {
+    if (!mapInstance.getSource(NETWORKS_SOURCE)) {
+      mapInstance.addSource(NETWORKS_SOURCE, {
+        type: "vector",
+        tiles: [`${getPublicApiUrl()}/tiles/networks/{z}/{x}/{y}.mvt`],
+        minzoom: NETWORKS_MIN_ZOOM,
+        maxzoom: MAX_ZOOM - 1
+      })
+    }
+
+    if (!mapInstance.getLayer(NETWORKS_FILL_LAYER)) {
+      mapInstance.addLayer(
+        {
+          id: NETWORKS_FILL_LAYER,
+          type: "fill",
+          source: NETWORKS_SOURCE,
+          "source-layer": "networks--networks",
+          minzoom: NETWORKS_MIN_ZOOM,
+          paint: {
+            "fill-color": [
+              "match",
+              ["get", "network"],
+              ...Object.entries(NETWORK_COLORS).flat(),
+              NETWORK_COLORS[Network.GAZ]
+            ] as unknown as ExpressionSpecification,
+            "fill-opacity": NETWORK_FILL_OPACITY
+          }
+        },
+        getTerraDrawBeforeId(mapInstance)
+      )
+    }
+
+    applyNetworkFilter(mapInstance)
+
+    mapInstance.once("render", () => {
+      console.info("cypress: networks data loaded")
+    })
+  }
+
+  const removeNetworksLayer = (mapInstance: Map) => {
+    if (mapInstance.getLayer(NETWORKS_FILL_LAYER)) {
+      mapInstance.removeLayer(NETWORKS_FILL_LAYER)
+    }
+    if (mapInstance.getSource(NETWORKS_SOURCE)) {
+      mapInstance.removeSource(NETWORKS_SOURCE)
+    }
+
+    mapInstance.once("render", () => {
+      console.info("cypress: networks data removed")
+    })
+  }
+
+  const toggleNetworksLayer = () => {
+    toggleOverlayLayer(OverlayLayer.NETWORKS)
+    if (showNetworksLayer.value) zoomInAtLeastTo(NETWORKS_MIN_ZOOM)
+  }
+
+  const toggleNetwork = (network: Network) => {
+    selectedNetworks.value = toggleValue(selectedNetworks.value, network)
+    Object.values(mapInstancesByIds.value).forEach(applyNetworkFilter)
   }
 
   let pendingPanoramaxPictureId: string | null = null
@@ -1619,16 +1705,18 @@ export const useMapStore = defineStore("map", () => {
     })
   }
 
+  const zoomInAtLeastTo = (zoom: number) => {
+    for (const mapInstance of Object.values(mapInstancesByIds.value)) {
+      if (mapInstance.getZoom() < zoom) {
+        mapInstance.easeTo({ zoom, duration: 600 })
+      }
+    }
+  }
+
   const togglePanoramaxLayer = () => {
     if (showPanoramaxLayer.value) clearPanoramaxSelection()
     toggleOverlayLayer(OverlayLayer.PANORAMAX)
-    if (!showPanoramaxLayer.value) return
-
-    for (const mapInstance of Object.values(mapInstancesByIds.value)) {
-      if (mapInstance.getZoom() < PANORAMAX_ACTIVATION_ZOOM) {
-        mapInstance.easeTo({ zoom: PANORAMAX_ACTIVATION_ZOOM, duration: 600 })
-      }
-    }
+    if (showPanoramaxLayer.value) zoomInAtLeastTo(PANORAMAX_ACTIVATION_ZOOM)
   }
 
   interface OverlayLayerHandlers {
@@ -1669,6 +1757,12 @@ export const useMapStore = defineStore("map", () => {
       layerId: PUBLIC_BUILDINGS_FILL_LAYER,
       add: addPublicBuildingsLayer,
       remove: removePublicBuildingsLayer
+    },
+    [OverlayLayer.NETWORKS]: {
+      isVisible: showNetworksLayer,
+      layerId: NETWORKS_FILL_LAYER,
+      add: addNetworksLayer,
+      remove: removeNetworksLayer
     }
   }
 
@@ -1701,7 +1795,8 @@ export const useMapStore = defineStore("map", () => {
       filters: initialFilters,
       mapStyle,
       overlayLayers,
-      publicBuildingCategories
+      publicBuildingCategories,
+      networks
     } = initialDisplayState
     selectedDataType.value = initialDatatype
     selectedMapStyle.value = mapStyle
@@ -1710,6 +1805,7 @@ export const useMapStore = defineStore("map", () => {
     })
     selectedPublicBuildingCategories.value =
       publicBuildingCategories ?? ALL_PUBLIC_BUILDING_CATEGORIES
+    selectedNetworks.value = networks ?? ALL_NETWORKS
     setFilteredValues(initialFilters)
     clearCadastreSelection()
     clearPanoramaxSelection()
@@ -1770,6 +1866,9 @@ export const useMapStore = defineStore("map", () => {
 
     mapInstance.on("moveend", () => {
       currentZoom.value = mapInstance.getZoom()
+    })
+    mapInstance.on("rotate", () => {
+      currentBearing.value = mapInstance.getBearing()
     })
     mapInstance.once("load", () => {
       const center = mapInstance.getCenter()
@@ -1975,6 +2074,7 @@ export const useMapStore = defineStore("map", () => {
     getMapInstance,
     vulnerabilityMode,
     currentZoom,
+    currentBearing,
     clickCoordinates,
     selectedLegendCell,
     selectionMode,
@@ -2042,6 +2142,11 @@ export const useMapStore = defineStore("map", () => {
     togglePublicBuildingCategory,
     selectedPublicBuilding,
     clearPublicBuildingSelection,
+    showNetworksLayer,
+    toggleNetworksLayer,
+    selectedNetworks,
+    zoomInAtLeastTo,
+    toggleNetwork,
     use3D,
     toggle3D,
     zoomTo,

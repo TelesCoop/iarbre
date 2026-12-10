@@ -1,9 +1,6 @@
 [prod]
 carte.iarbre.fr:42722 ansible_user=ubuntu
 
-[geoserver]
-geoserver.iarbre.fr:42722 ansible_user=ubuntu
-
 [preprod]
 preprod-carte.iarbre.fr:42722 ansible_user=ubuntu
 
