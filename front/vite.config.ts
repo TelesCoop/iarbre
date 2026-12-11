@@ -27,12 +27,10 @@ export default defineConfig({
         "**/*.d.ts",
         "**/*.spec.ts",
         "**/__tests__/**",
-        "src/utils/**",
-        "src/composables/**",
         "src/services/**"
       ],
       extension: [".ts", ".vue"],
-      requireEnv: false,
+      requireEnv: true,
       cypress: true,
       forceBuildInstrument: process.env.CYPRESS_COVERAGE === "true"
     })

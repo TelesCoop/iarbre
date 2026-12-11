@@ -49,6 +49,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/coverage-istanbul": "^5.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/tsconfig": "^0.9.1",

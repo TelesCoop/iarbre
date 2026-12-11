@@ -12,6 +12,7 @@ node_modules
 dist
 dist-ssr
 coverage
+coverage-vitest
 .nyc_output
 *.local
 
