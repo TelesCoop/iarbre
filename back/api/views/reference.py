@@ -98,7 +98,7 @@ class IrisView(
 @extend_schema(
     tags=[TAG_REFERENCE],
     summary="Contours des communes",
-    description="GeoJSON, propriétés `code` et `name`. Cache : 30 jours.",
+    description="GeoJSON, propriétés `code` et `name`. Cache : 1 heure (navigateur), 30 jours (serveur).",
     responses=GEOJSON_FEATURE_COLLECTION,
 )
 class CityBoundaryView(generics.ListAPIView):
@@ -113,7 +113,7 @@ class CityBoundaryView(generics.ListAPIView):
 @extend_schema(
     tags=[TAG_MAP_LAYERS],
     summary="Quartiers prioritaires de la politique de la ville",
-    description="GeoJSON, propriétés `metadata` et `factor`. Cache : 24 heures.",
+    description="GeoJSON, propriétés `metadata` et `factor`. Cache : 1 heure (navigateur), 30 jours (serveur).",
     responses=GEOJSON_FEATURE_COLLECTION,
 )
 class QPVListView(generics.ListAPIView):
@@ -134,7 +134,7 @@ class QPVListView(generics.ListAPIView):
         "GeoJSON des bâtiments publics (IGN BD TOPO et crèches publiques de Grand "
         "Lyon), coordonnées arrondies à 6 décimales. Propriétés : `name`, "
         "`category`, `nature`, `natureDetaillee`, `studentCount`, "
-        "`educationPriority`, `capacity`. Cache : 24 heures."
+        "`educationPriority`, `capacity`. Cache : 1 heure (navigateur), 30 jours (serveur)."
     ),
     responses=GEOJSON_FEATURE_COLLECTION,
 )

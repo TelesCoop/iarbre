@@ -21,6 +21,15 @@ ansible-playbook backend.yml -l prod -e force_update=true
 
 Détails : [gestion des sauvegardes](../back/backend.md#gestion-des-sauvegardes-de-base-de-donnees).
 
+## Après une commande qui modifie les données
+
+Le déploiement prod/preprod vide les caches. Une commande lancée à la main sur le serveur (`populate`, `generate_mvt`, un import…) ne le fait pas : nginx garderait les anciennes réponses jusqu'à 30 jours. Ensuite :
+
+```bash
+iarbre-ctl clear_cache
+sudo find /var/cache/nginx/api -mindepth 1 -delete
+```
+
 ## API ou front indisponible (alerte Uptime Kuma)
 
 1. `sudo supervisorctl status` : `iarbre-backend` (API) et `iarbre-backend-gisserver` (WFS/WMS) doivent être `RUNNING`.

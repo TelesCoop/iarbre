@@ -90,7 +90,7 @@ _XYZ_PARAMETERS = [
     summary="Tuile vectorielle (MVT)",
     description=(
         "Tuiles Mapbox Vector Tile pré-générées, EPSG:3857. Le nom de la couche "
-        "est `{geolevel}--{datatype}`. Cache : 24 heures."
+        "est `{geolevel}--{datatype}`. Cache : 1 heure (navigateur), 30 jours (serveur)."
     ),
     parameters=[
         OpenApiParameter("geolevel", str, OpenApiParameter.PATH, enum=GeoLevel.values),
@@ -194,7 +194,10 @@ class RasterTileView(APIView):
             rgba_data = self.render(data, nodata, request)
         except Exception:
             logger.exception("Error generating raster tile %s/%s/%s", z, x, y)
-            return _png_response(empty_png())
+            # Blank tile for the map, but never cached: the error may be transient.
+            response = _png_response(empty_png())
+            response["Cache-Control"] = "no-store"
+            return response
 
         return _png_response(png_bytes(Image.fromarray(rgba_data, mode="RGBA")))
 
@@ -203,7 +206,7 @@ class RasterTileView(APIView):
 @extend_schema(
     tags=[TAG_MAP_LAYERS],
     summary="Tuile raster de hauteur de végétation",
-    description="Tuiles PNG 256×256 générées à la volée. Cache : 24 heures.",
+    description="Tuiles PNG 256×256 générées à la volée. Cache : 1 heure (navigateur), 30 jours (serveur).",
     parameters=[
         OpenApiParameter(
             "kind",

@@ -1,7 +1,11 @@
 """Public API, mounted on ``/api/v1/``.
 
 Stable contract for third parties (and the frontend): documented in
-``docs/back/api-rest.md``, open to any origin. Breaking changes need a new version.
+``docs/back/api-rest.md``. Breaking changes need a new version.
+
+CORS: outside local dev, only nginx adds CORS headers, for the origins listed in
+``cors_allowed_origins`` and on the routes of its cached API location. Server-side
+clients (QGIS, scripts) are not affected.
 """
 
 from django.urls import path, include

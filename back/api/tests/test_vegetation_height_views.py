@@ -1,5 +1,6 @@
 import io
 import tempfile
+from unittest.mock import patch
 
 import mercantile
 import numpy as np
@@ -33,6 +34,17 @@ class VegetationHeightTileViewTest(TestCase):
             response = self.client.get(self.tile_url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["content-type"], "image/png")
+        self.assertIn("X-Accel-Expires", response)
+
+    def test_rendering_error_returns_uncached_empty_png(self):
+        with self.settings(MEDIA_ROOT=self.tmpdir), patch(
+            "api.views.tiles.read_tile", side_effect=OSError("transient")
+        ), self.assertLogs("api.views.tiles", level="ERROR"):
+            response = self.client.get(self.tile_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["content-type"], "image/png")
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertNotIn("X-Accel-Expires", response)
 
     def test_kind_raw_encodes_height(self):
         with self.settings(MEDIA_ROOT=self.tmpdir):

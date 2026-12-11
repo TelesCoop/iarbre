@@ -10,6 +10,8 @@ Cette page décrit l'API DjangoREST (application `api` pour le backend). Elle se
 | `/api/app/`          | **Routes internes** au frontend, sans garantie de stabilité                                                     | `back/api/urls/app.py`      |
 | `/api/health-check/` | Supervision                                                                                                     | `back/api/urls/__init__.py` |
 
+Hors développement local, seul nginx ajoute les en-têtes CORS : pour les origines listées dans `cors_allowed_origins` (variable de déploiement), et seulement sur les routes de l'API mises en cache (tuiles, `dashboard/`, `boundaries/`, `rasters/`, `cities/`, `iris/`, `metadata/`, `qpv/`, `public-buildings/`). Un navigateur sur une autre origine ne peut donc pas appeler l'API ; les clients hors navigateur (QGIS, scripts) ne sont pas concernés.
+
 Les chemins de cette page sont relatifs à `/api/v1/`, sauf dans la partie [Routes internes](#routes-internes) où ils sont relatifs à `/api/app/`.
 
 `/api/wfs/`, `/api/wms/` et `/api/rasters/{raster_type}/` restent servis à leur ancienne adresse (même vue, sans redirection) : ces URL ont pu être enregistrées dans des projets QGIS ou partagées. Les accès WFS et WMS, anciennes adresses comprises, sont suivis dans Matomo.
@@ -58,9 +60,9 @@ Un polygone envoyé sans SRID est considéré en EPSG:4326.
 
 ### Cache
 
-Le seul cache des réponses est celui de nginx (zone `api_cache`, `deploy/telescoop-deploy/tasks/templates/nginx.conf.j2`), vidé à chaque import de données. Les vues GET déclarent leur cache avec le décorateur `http_cache` (`back/api/http_cache.py`), uniquement sur les réponses `200` :
+Le seul cache des réponses est celui de nginx (zone `api_cache`, `deploy/telescoop-deploy/tasks/templates/nginx.conf.j2`), vidé à chaque import de données. Les vues GET déclarent leur cache avec le décorateur `http_cache` (`back/api/http_cache.py`), uniquement sur les réponses `200` qui n'envoient pas `Cache-Control: no-store`. Une tuile raster dont le rendu échoue est servie vide avec `no-store`, pour qu'une erreur passagère ne reste pas en cache :
 
-- `X-Accel-Expires` : durée de conservation par nginx, **30 jours** par défaut. nginx lit cet en-tête en priorité et ne le transmet pas au client ;
+- `X-Accel-Expires` : durée de conservation par nginx, réglage `http_cache.proxy_ttl` du `settings.ini` (variable Ansible `http_cache_proxy_ttl`) : **30 jours** par défaut, **1 heure** sur les environnements feature, dont le déploiement ne vide pas ce cache. nginx lit cet en-tête en priorité et ne le transmet pas au client ;
 - `Cache-Control: public, max-age` : durée de conservation par le navigateur, **1 heure** par défaut (une purge côté serveur n'atteint pas les navigateurs).
 
 Routes décorées : tuiles (MVT, hauteur de végétation, réseaux, PET et ombre), `tiles/{datatype}/{id}/`, `dashboard/`, `boundaries/cities/`, `qpv/`, `public-buildings/`, `metadata/`, `wfs/` et `wms/`. `cities/`, `iris/` et `rasters/` ne sont pas décorées mais nginx les garde aussi 30 jours (`proxy_cache_valid`). nginx ne met en cache que les chemins listés dans sa configuration : une nouvelle route décorée par `http_cache` doit y être ajoutée.
@@ -444,7 +446,7 @@ Date de génération des données : `{"generationDate": "2026-10"}`.
 
 ## Routes internes
 
-Montées sur `/api/app/`. Elles servent le frontend uniquement : pas de garantie de stabilité, origines CORS restreintes.
+Montées sur `/api/app/`. Elles servent le frontend uniquement : pas de garantie de stabilité, pas d'en-têtes CORS.
 
 ### `GET /tiles/{datatype}/{id}/`
 

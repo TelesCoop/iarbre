@@ -396,6 +396,10 @@ LOGGING = {
     },
 }
 
+# How long nginx keeps API responses, in seconds (see api/http_cache.py). Long by
+# default since every prod/preprod deploy purges it; shorter where nothing does.
+HTTP_CACHE_PROXY_TTL = config.getint("http_cache.proxy_ttl", 60 * 60 * 24 * 30)
+
 PDF_EXPORT_FRONTEND_URL = config.getstr("pdf_export.frontend_url", "")
 PDF_EXPORT_TIMEOUT_S = config.getint("pdf_export.timeout_s", 5)
 

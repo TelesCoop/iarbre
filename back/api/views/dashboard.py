@@ -55,7 +55,7 @@ def _dashboard_response(data: dict) -> Response:
     summary="Tableau de bord d'une division",
     description=(
         "Indicateurs agrégés pour la Métropole (sans paramètre), une commune ou un "
-        "IRIS. Cache : 1 heure."
+        "IRIS. Cache : 1 heure (navigateur), 30 jours (serveur)."
     ),
     parameters=[
         OpenApiParameter("city_code", str, description="Code INSEE de la commune"),

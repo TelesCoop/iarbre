@@ -21,7 +21,7 @@ class HealthCheckView(APIView):
 @extend_schema(
     tags=[TAG_METADATA],
     summary="Date de génération des données",
-    description="Mois de génération des données (`AAAA-MM`). Cache : 24 heures.",
+    description="Mois de génération des données (`AAAA-MM`). Cache : 1 heure (navigateur), 30 jours (serveur).",
     responses=inline_serializer(
         "Metadata", {"generation_date": serializers.CharField(allow_null=True)}
     ),

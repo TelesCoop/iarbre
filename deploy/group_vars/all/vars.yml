@@ -23,6 +23,8 @@ requests_timeout: 120
 gisserver_workers: 8
 gisserver_requests_timeout: 300
 cors_allowed_origins: []
+# How long nginx keeps API responses (seconds). Prod/preprod purge it on every deploy.
+http_cache_proxy_ttl: 2592000 # 30 days
 # if using postgresql database, you will need to
 # - define the var `database_password`
 # - install an additional Ansible module `ansible-galaxy collection install community.postgresql`

@@ -42,6 +42,10 @@ client_secret= {{ vault_github_oauth_client_secret }}
 [media]
 media_root={{backend_media_path}}
 
+[http_cache]
+# How long nginx keeps API responses, in seconds.
+proxy_ttl={{ http_cache_proxy_ttl }}
+
 [throttling]
 # The server's own IPs: the PDF export's headless browser calls the API from here.
 # throttle_exempt_extra_ips: IPs not on an interface (e.g. a NAT public IP).
