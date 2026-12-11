@@ -59,31 +59,32 @@ const domControl = (create: (map: Map) => HTMLElement): IControl => {
   }
 }
 
-/** Navigation, recentre and 2D/3D controls, added once per map. */
+/** Navigation, recentre and 2D/3D controls, created and added once per map. */
 export const createMapControls = (use3D: Ref<boolean>, toggle3D: () => void) => {
-  const controls = [
-    domControl(() => add3DControl(use3D, toggle3D)),
-    new NavigationControl({
-      visualizePitch: true,
-      visualizeRoll: false,
-      showZoom: true,
-      showCompass: true
-    }),
-    domControl(addCenterControl)
-  ]
-  const mapsWithControls = new WeakSet<Map>()
+  const controlsByMap = new WeakMap<Map, IControl[]>()
 
   const setupControls = (map: Map) => {
-    if (mapsWithControls.has(map)) return
+    if (controlsByMap.has(map)) return
+    const controls = [
+      domControl(() => add3DControl(use3D, toggle3D)),
+      new NavigationControl({
+        visualizePitch: true,
+        visualizeRoll: false,
+        showZoom: true,
+        showCompass: true
+      }),
+      domControl(addCenterControl)
+    ]
     controls.forEach((control) => map.addControl(control, MAP_CONTROL_POSITION))
-    mapsWithControls.add(map)
+    controlsByMap.set(map, controls)
   }
 
   const removeControls = (map: Map) => {
-    if (!mapsWithControls.has(map)) return
+    const controls = controlsByMap.get(map)
+    if (!controls) return
     try {
       controls.forEach((control) => map.removeControl(control))
-      mapsWithControls.delete(map)
+      controlsByMap.delete(map)
     } catch {
       // Control may not be added yet
     }

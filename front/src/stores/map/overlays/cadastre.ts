@@ -1,5 +1,5 @@
 import { ref } from "vue"
-import type { ExpressionSpecification, Map, MapLayerMouseEvent } from "maplibre-gl"
+import type { DataDrivenPropertyValueSpecification, Map, MapLayerMouseEvent } from "maplibre-gl"
 import { getFullBaseApiUrl } from "@/api"
 import { MAX_ZOOM, MIN_ZOOM } from "@/utils/constants"
 import {
@@ -29,13 +29,11 @@ export interface CadastreParcel {
 /** Highlight a parcel, or reset every parcel to the default style when `parcelId` is null. */
 const highlightParcel = (map: Map, parcelId: string | null) => {
   if (!map.getLayer(FILL_LAYER)) return
-  const selectedOr = (selected: number, fallback: number): ExpressionSpecification => [
-    "match",
-    ["get", "parcel_id"],
-    parcelId ?? "",
-    selected,
-    fallback
-  ]
+  const selectedOr = (
+    selected: number,
+    fallback: number
+  ): DataDrivenPropertyValueSpecification<number> =>
+    parcelId === null ? fallback : ["match", ["get", "parcel_id"], parcelId, selected, fallback]
   map.setPaintProperty(
     FILL_LAYER,
     "fill-opacity",
@@ -79,7 +77,7 @@ export const useCadastreOverlay = ({
       numero: featureProps.numero ?? "",
       surface: featureProps.surface ?? null
     }
-    highlightParcel(map, featureProps.parcel_id)
+    highlightParcel(map, featureProps.parcel_id ?? null)
   }
 
   const overlay = defineOverlay({

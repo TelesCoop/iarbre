@@ -70,15 +70,15 @@ export const useShapeSelection = ({
     contextData.error.value = false
 
     const [result] = await Promise.allSettled([
-      shapeDrawing.getScoresInShape(selectedDataType.value),
+      shapeDrawing.getScoresInShape(selectedDataType.value).then((scores) => {
+        if (scores) contextData.data.value = scores
+      }),
       new Promise((resolve) => setTimeout(resolve, MIN_LOADING_DURATION_MS))
     ])
     if (result.status === "rejected") {
       console.error("Error retrieving scores in shape:", result.reason)
       contextData.data.value = null
       contextData.error.value = true
-    } else if (result.value) {
-      contextData.data.value = result.value
     }
     isCalculating.value = false
   }
