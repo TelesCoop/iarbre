@@ -1,7 +1,7 @@
 import { ref, computed, type Ref } from "vue"
 import { DataType, DataTypeToGeolevel } from "@/utils/enum"
 import type { FilterSpecification, Map } from "maplibre-gl"
-import { getLayerId } from "@/utils/map"
+import { getLayerId } from "@/utils/mapIds"
 import { calculateMixedIndice } from "@/utils/plantability_vulnerability"
 import { BIOSPHERE_INTEGRITY_ALL_RANGES } from "@/utils/biosphere_functional_integrity"
 import { HOURLY_RASTERS, buildColorRamp } from "@/utils/hourlyRaster"

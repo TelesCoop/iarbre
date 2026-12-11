@@ -5,9 +5,6 @@ import { useMapFilters } from "@/composables/useMapFilters"
 import {
   Map,
   NavigationControl,
-  type GeoJSONSource,
-  type StyleSpecification,
-  type AddLayerObject,
   type DataDrivenPropertyValueSpecification,
   type ExpressionSpecification,
   type FilterSpecification,
@@ -34,8 +31,7 @@ import {
   SelectionMode,
   DataTypeToGeolevel
 } from "@/utils/enum"
-import mapStyles from "@/map/map-style.json"
-import { applyMapStyleAttributions } from "@/utils/mapStyleOptions"
+import { loadMapStyle } from "@/utils/mapStyleOptions"
 import { getFullBaseApiUrl } from "@/api"
 import { getQPVData } from "@/services/qpvService"
 import {
@@ -45,26 +41,13 @@ import {
 import { getCityBoundaries } from "@/services/boundaryService"
 import { getVegetationHeightAtPoint } from "@/services/vegetationService"
 import { VulnerabilityMode as VulnerabilityModeType } from "@/utils/vulnerability"
-
-import { VULNERABILITY_COLOR_MAP } from "@/utils/vulnerability"
-import {
-  PLANTABILITY_COLOR_MAP,
-  PLANTABILITY_DETAIL_ZOOM,
-  getScoreDistribution
-} from "@/utils/plantability"
+import { PLANTABILITY_DETAIL_ZOOM, getScoreDistribution } from "@/utils/plantability"
 import {
   BIOSPHERE_DETAIL_ZOOM,
-  BIOSPHERE_CLASSES,
-  BIOSPHERE_DETAIL_CLASSES,
-  toColorMap,
   toCoarseFilters,
   toDetailFilters
 } from "@/utils/biosphere_functional_integrity"
-import { generateBivariateColorExpression } from "@/utils/plantability_vulnerability"
-import { CLIMATE_ZONE_MAP_COLOR_MAP } from "@/utils/climateZone"
 import {
-  VEGESTRATE_COLOR_MAP,
-  VEGESTRATE_HEIGHT_MAP,
   buildElevationColorRamp,
   normalizeHeightRanges,
   type HeightRange
@@ -72,8 +55,6 @@ import {
 import {
   DEFAULT_HOUR,
   HOURLY_RASTERS,
-  HOURLY_RASTER_OPACITY,
-  buildColorRamp,
   buildTileUrl,
   type Hour,
   type HourlyRaster
@@ -84,15 +65,24 @@ import {
   extractFeatureProperty,
   extractFeatureProperties,
   getLayerId,
-  getSourceId,
+  getSourceId
+} from "@/utils/mapIds"
+import {
   showSelectionWall3D,
   clearSelectionWall3D,
   showSelectionOutline2D,
   clearSelectionOutline2D,
-  METERS_PER_DEGREE_LAT,
-  getTerraDrawBeforeId,
-  keepTerraDrawLayers
-} from "@/utils/map"
+  drawClickMarker,
+  hasClickMarker,
+  removeClickMarker
+} from "@/utils/mapSelection"
+import { getTerraDrawBeforeId, keepTerraDrawLayers } from "@/utils/mapTerraDraw"
+import {
+  buildDataLayer,
+  buildDataSource,
+  getExtrusionHeightExpression,
+  type DataLayerOptions
+} from "@/utils/mapDataLayer"
 import {
   QPV_CASING_COLOR,
   QPV_CASING_WIDTH,
@@ -228,69 +218,10 @@ export const useMapStore = defineStore("map", () => {
     activeFiltersCount
   } = useMapFilters()
 
-  // reference https://docs.mapbox.com/style-spec/reference/expressions
-  const FILL_COLOR_MAP = computed(() => {
-    const bivariateExpression = generateBivariateColorExpression(vulnerabilityMode.value)
-
-    return {
-      [DataType.PLANTABILITY]: ["match", ["get", "indice"], ...PLANTABILITY_COLOR_MAP],
-      [DataType.VULNERABILITY]: [
-        "match",
-        ["get", `indice_${vulnerabilityMode.value}`],
-        ...VULNERABILITY_COLOR_MAP
-      ],
-      [DataType.CLIMATE_ZONE]: ["match", ["get", "indice"], ...CLIMATE_ZONE_MAP_COLOR_MAP],
-      [DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY]: [
-        "step",
-        ["zoom"],
-        ["step", ["get", "indice"], ...toColorMap(BIOSPHERE_CLASSES)],
-        BIOSPHERE_DETAIL_ZOOM,
-        ["step", ["get", "indice"], ...toColorMap(BIOSPHERE_DETAIL_CLASSES)]
-      ],
-      [DataType.PLANTABILITY_VULNERABILITY]: bivariateExpression,
-      [DataType.VEGESTRATE]: ["match", ["get", "indice"], ...VEGESTRATE_COLOR_MAP]
-    }
-  })
-
-  const HEIGHT_MULTIPLIER = 15
-  const EXTRUSION_HEIGHT_MAP = computed(() => {
-    return {
-      [DataType.PLANTABILITY]: ["*", ["get", "indice"], HEIGHT_MULTIPLIER],
-      [DataType.VULNERABILITY]: [
-        "*",
-        ["get", `indice_${vulnerabilityMode.value}`],
-        HEIGHT_MULTIPLIER
-      ],
-      [DataType.CLIMATE_ZONE]: ["*", ["get", "indice"], HEIGHT_MULTIPLIER],
-      [DataType.PLANTABILITY_VULNERABILITY]: ["*", ["get", "indice"], HEIGHT_MULTIPLIER],
-      [DataType.VEGESTRATE]: [
-        "*",
-        ["match", ["get", "indice"], ...VEGESTRATE_HEIGHT_MAP],
-        HEIGHT_MULTIPLIER
-      ],
-      [DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY]: ["*", ["get", "indice"], HEIGHT_MULTIPLIER / 100]
-    }
-  })
-
   const getGeoLevelFromDataType = () => {
     return DataTypeToGeolevel[selectedDataType.value!]
   }
 
-  /**
-   * Deep-clone the raw maplibre style JSON for a given MapStyle, inject the
-   * backend base URL and the Carto basemap key where needed and apply
-   * centralized source attributions. When no Carto key is configured, the
-   * `?key=` parameter is dropped so the keyless basemaps are used.
-   * Reference: https://maplibre.org/maplibre-gl-js/docs/examples/map-tiles/
-   * https://www.reddit.com/r/QGIS/comments/q0su5b/comment/hfabj8f/
-   */
-  const loadMapStyle = (style: MapStyle): StyleSpecification => {
-    const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
-    const rawStyle = JSON.stringify(mapStyles[style])
-      .replace("{API_BASE_URL}", getFullBaseApiUrl())
-      .replace(/\?key=\{CARTO_API_KEY\}/g, cartoApiKey ? `?key=${cartoApiKey}` : "")
-    return applyMapStyleAttributions(JSON.parse(rawStyle)) as StyleSpecification
-  }
   const navControl = ref(
     new NavigationControl({
       visualizePitch: true,
@@ -345,230 +276,15 @@ export const useMapStore = defineStore("map", () => {
     return mapInstancesByIds.value[mapId]
   }
 
-  const createMapLayers = (
-    datatype: DataType,
-    geolevel: GeoLevel,
-    sourceId: string
-  ): AddLayerObject[] => {
-    const layerId = getLayerId(datatype, geolevel)
-
-    const hourlyRaster = HOURLY_RASTERS[datatype]
-    if (hourlyRaster) {
-      return [
-        {
-          id: layerId,
-          type: "color-relief",
-          source: sourceId,
-          paint: {
-            "color-relief-opacity": HOURLY_RASTER_OPACITY,
-            "color-relief-color": buildColorRamp(
-              hourlyRaster.classes,
-              filteredValues.value as number[]
-            ),
-            resampling: "nearest"
-          }
-        }
-      ]
-    }
-
-    const vectorDatatype = datatype as keyof typeof FILL_COLOR_MAP.value
-
-    if (datatype === DataType.VEGESTRATE && showVegestrateHeight.value) {
-      return [
-        {
-          id: layerId,
-          type: "color-relief",
-          source: sourceId,
-          layout: {},
-          paint: {
-            "color-relief-opacity": 0.8,
-            "color-relief-color": buildElevationColorRamp(vegestrateHeightRanges.value)
-          }
-        }
-      ]
-    }
-
-    const sourceLayer = `${geolevel}--${datatype === DataType.PLANTABILITY_VULNERABILITY ? DataType.PLANTABILITY : datatype}`
-
-    if (use3D.value) {
-      const extrusionLayer: AddLayerObject = {
-        id: layerId,
-        type: "fill-extrusion",
-        source: sourceId,
-        "source-layer": sourceLayer,
-        layout: {},
-        paint: {
-          "fill-extrusion-color": FILL_COLOR_MAP.value[
-            vectorDatatype
-          ] as DataDrivenPropertyValueSpecification<"ExpressionSpecification">,
-          "fill-extrusion-height": EXTRUSION_HEIGHT_MAP.value[
-            vectorDatatype
-          ] as DataDrivenPropertyValueSpecification<number>,
-          "fill-extrusion-base": 0,
-          "fill-extrusion-opacity": 0.7
-        }
-      }
-      return [extrusionLayer]
-    }
-
-    const fillLayer: AddLayerObject = {
-      id: layerId,
-      type: "fill",
-      source: sourceId,
-      "source-layer": sourceLayer,
-      layout: {},
-      paint: {
-        "fill-color": FILL_COLOR_MAP.value[
-          vectorDatatype
-        ] as DataDrivenPropertyValueSpecification<"ExpressionSpecification">,
-        "fill-opacity": 0.5,
-        "fill-outline-color": "#00000000"
-      }
-    }
-
-    return [fillLayer]
-  }
-
-  const CLICK_MARKER_SOURCE = "ifb-click-square-source"
-  const CLICK_MARKER_CASING_LAYER = "ifb-click-marker-casing-layer"
-  const CLICK_MARKER_LAYER = "ifb-click-square-layer"
-  const IFB_CLICK_CIRCLE_SOURCE = "ifb-click-circle-source"
-  const IFB_CLICK_CIRCLE_LAYER = "ifb-click-circle-layer"
-  const IFB_CIRCLE_RADIUS_M = 500
-
-  const CROSS_HALF_SIZE_PX = 9
-
-  const metersPerPixel = (map: Map, lat: number) =>
-    (156543.03392 * Math.cos((lat * Math.PI) / 180)) / 2 ** map.getZoom()
-
-  const CLICK_MARKER_STYLES = {
-    square: {
-      halfSizeM: () => 2,
-      width: QPV_CASING_WIDTH,
-      casingWidth: 0
-    },
-    cross: {
-      halfSizeM: (map: Map, lat: number) => CROSS_HALF_SIZE_PX * metersPerPixel(map, lat),
-      width: 2,
-      casingWidth: 5
-    }
-  }
-  type ClickMarkerShape = keyof typeof CLICK_MARKER_STYLES
-
-  const drawClickMarker = (
-    map: Map,
-    lat: number,
-    lng: number,
-    shape: ClickMarkerShape,
-    withCircle = true
-  ) => {
-    const { halfSizeM, width, casingWidth } = CLICK_MARKER_STYLES[shape]
-    const sizeM = halfSizeM(map, lat)
-    const latOffset = sizeM / METERS_PER_DEGREE_LAT
-    const lngOffset = sizeM / (METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180))
-    const marker = {
-      type: "Feature" as const,
-      geometry:
-        shape === "square"
-          ? {
-              type: "Polygon" as const,
-              coordinates: [
-                [
-                  [lng - lngOffset, lat - latOffset],
-                  [lng + lngOffset, lat - latOffset],
-                  [lng + lngOffset, lat + latOffset],
-                  [lng - lngOffset, lat + latOffset],
-                  [lng - lngOffset, lat - latOffset]
-                ]
-              ]
-            }
-          : {
-              type: "MultiLineString" as const,
-              coordinates: [
-                [
-                  [lng - lngOffset, lat],
-                  [lng + lngOffset, lat]
-                ],
-                [
-                  [lng, lat - latOffset],
-                  [lng, lat + latOffset]
-                ]
-              ]
-            },
-      properties: {}
-    }
-    const source = map.getSource(CLICK_MARKER_SOURCE) as GeoJSONSource | undefined
-    if (source) {
-      source.setData(marker)
-    } else {
-      map.addSource(CLICK_MARKER_SOURCE, { type: "geojson", data: marker })
-      map.addLayer({
-        id: CLICK_MARKER_CASING_LAYER,
-        type: "line",
-        source: CLICK_MARKER_SOURCE,
-        layout: { "line-cap": "round" },
-        paint: {
-          "line-color": QPV_BORDER_COLOR,
-          "line-width": casingWidth,
-          "line-opacity": QPV_CASING_OPACITY
-        }
-      })
-      map.addLayer({
-        id: CLICK_MARKER_LAYER,
-        type: "line",
-        source: CLICK_MARKER_SOURCE,
-        layout: { "line-cap": "round" },
-        paint: {
-          "line-color": QPV_CASING_COLOR,
-          "line-width": width,
-          "line-opacity": QPV_CASING_OPACITY
-        }
-      })
-    }
-
-    if (!withCircle) return
-
-    const latRadiusDeg = IFB_CIRCLE_RADIUS_M / METERS_PER_DEGREE_LAT
-    const lngRadiusDeg =
-      IFB_CIRCLE_RADIUS_M / (METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180))
-    const steps = 64
-    const circleCoords = Array.from({ length: steps + 1 }, (_, i) => {
-      const angle = (i * 2 * Math.PI) / steps
-      return [lng + lngRadiusDeg * Math.cos(angle), lat + latRadiusDeg * Math.sin(angle)]
-    })
-    const circle = {
-      type: "Feature" as const,
-      geometry: { type: "Polygon" as const, coordinates: [circleCoords] },
-      properties: {}
-    }
-    const circleSource = map.getSource(IFB_CLICK_CIRCLE_SOURCE) as GeoJSONSource | undefined
-    if (circleSource) {
-      circleSource.setData(circle)
-    } else {
-      map.addSource(IFB_CLICK_CIRCLE_SOURCE, { type: "geojson", data: circle })
-      map.addLayer({
-        id: IFB_CLICK_CIRCLE_LAYER,
-        type: "line",
-        source: IFB_CLICK_CIRCLE_SOURCE,
-        paint: { "line-color": "#FFFFFF", "line-width": 2 }
-      })
-    }
-    console.info("cypress: IFB click square drawn")
-  }
-
-  const removeClickMarker = (map: Map) => {
-    for (const layerId of [CLICK_MARKER_CASING_LAYER, CLICK_MARKER_LAYER, IFB_CLICK_CIRCLE_LAYER]) {
-      if (map.getLayer(layerId)) {
-        map.removeLayer(layerId)
-      }
-    }
-    for (const sourceId of [CLICK_MARKER_SOURCE, IFB_CLICK_CIRCLE_SOURCE]) {
-      if (map.getSource(sourceId)) {
-        map.removeSource(sourceId)
-      }
-    }
-    console.info("cypress: IFB click square removed")
-  }
+  const dataLayerOptions = (): DataLayerOptions => ({
+    use3D: use3D.value,
+    showVegestrateHeight: showVegestrateHeight.value,
+    vegestrateHeightRanges: vegestrateHeightRanges.value,
+    filteredValues: filteredValues.value,
+    vulnerabilityMode: vulnerabilityMode.value,
+    rasterHour: rasterHour.value,
+    rasterYear: rasterYear.value
+  })
 
   const applySelectionHighlight = (map: Map) => {
     clearSelectionWall3D(map)
@@ -576,9 +292,10 @@ export const useMapStore = defineStore("map", () => {
     const selection = selectedFeatureInfo.value
     if (!selection) return
     if (use3D.value) {
-      const heightExpression = EXTRUSION_HEIGHT_MAP.value[
-        selection.datatype as keyof typeof EXTRUSION_HEIGHT_MAP.value
-      ] as DataDrivenPropertyValueSpecification<number>
+      const heightExpression = getExtrusionHeightExpression(
+        selection.datatype,
+        vulnerabilityMode.value
+      )
       showSelectionWall3D(map, selection.geometry, selection.properties, heightExpression)
     } else {
       showSelectionOutline2D(map, selection.geometry)
@@ -677,7 +394,7 @@ export const useMapStore = defineStore("map", () => {
       heightMapClickHandler.value = handler
 
       const zoomHandler = () => {
-        if (!map.getLayer(CLICK_MARKER_LAYER)) return
+        if (!hasClickMarker(map)) return
         const { lat, lng } = clickCoordinates.value
         drawClickMarker(map, lat, lng, "cross", false)
       }
@@ -738,55 +455,28 @@ export const useMapStore = defineStore("map", () => {
     geolevel: GeoLevel,
     beforeId: string | undefined
   ) => {
-    const sourceId = getSourceId(datatype, geolevel)
-    const layers = createMapLayers(datatype, geolevel, sourceId)
-
-    layers.forEach((layer) => {
-      if (!map.getLayer(layer.id)) {
-        map.addLayer(layer, beforeId)
-      }
-    })
+    const layerId = getLayerId(datatype, geolevel)
+    if (!map.getLayer(layerId)) {
+      map.addLayer(
+        buildDataLayer(
+          datatype,
+          geolevel,
+          layerId,
+          getSourceId(datatype, geolevel),
+          dataLayerOptions()
+        ),
+        beforeId
+      )
+    }
 
     setupClickEventOnTile(map, datatype, geolevel)
   }
 
   const setupSource = (map: Map, datatype: DataType, geolevel: GeoLevel) => {
-    const fullBaseApiUrl = getFullBaseApiUrl()
-    const sourceId = getSourceId(datatype, geolevel)
-
-    const hourlyRaster = HOURLY_RASTERS[datatype]
-    if (hourlyRaster) {
-      map.addSource(sourceId, {
-        type: "raster-dem",
-        encoding: "terrarium",
-        tiles: [hourlyRasterTileUrl(hourlyRaster)],
-        tileSize: 256,
-        minzoom: MIN_ZOOM
-      })
-      return
-    }
-
-    if (datatype === DataType.VEGESTRATE && showVegestrateHeight.value) {
-      const tileUrl = `${fullBaseApiUrl}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`
-      map.addSource(sourceId, {
-        type: "raster-dem",
-        encoding: "terrarium",
-        tiles: [tileUrl],
-        tileSize: 256,
-        minzoom: MIN_ZOOM
-      })
-      return
-    }
-
-    // Vector source for other data types
-    const tileDataType =
-      datatype === DataType.PLANTABILITY_VULNERABILITY ? DataType.PLANTABILITY : datatype
-    const tileUrl = `${fullBaseApiUrl}/tiles/${geolevel}/${tileDataType}/{z}/{x}/{y}.mvt`
-    map.addSource(sourceId, {
-      type: "vector",
-      tiles: [tileUrl],
-      minzoom: MIN_ZOOM
-    })
+    map.addSource(
+      getSourceId(datatype, geolevel),
+      buildDataSource(datatype, geolevel, dataLayerOptions())
+    )
   }
 
   const getMapId = (map: Map): string => {
@@ -833,9 +523,7 @@ export const useMapStore = defineStore("map", () => {
       const mapInstance = mapInstancesByIds.value[mapId]
       // Clear overlay layers before removing sources
       removeOverlayLayers(mapInstance)
-      if (mapInstance.getLayer(CLICK_MARKER_LAYER)) {
-        removeClickMarker(mapInstance)
-      }
+      removeClickMarker(mapInstance)
       clearSelectionWall3D(mapInstance)
       clearSelectionOutline2D(mapInstance)
       // remove existing layers and sources
