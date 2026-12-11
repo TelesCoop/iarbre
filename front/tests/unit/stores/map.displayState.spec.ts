@@ -10,13 +10,25 @@ import {
   PublicBuildingCategory,
   ALL_PUBLIC_BUILDING_CATEGORIES
 } from "@/utils/enum"
+import { CADASTRE_DEFAULT_FILL_OPACITY } from "@/utils/mapLayers"
 
-const createdMaps = vi.hoisted(() => [] as { sources: Set<string>; layers: Set<string> }[])
+type LayerHandler = (e: unknown) => void
+const createdMaps = vi.hoisted(
+  () =>
+    [] as {
+      sources: Set<string>
+      layers: Set<string>
+      layerHandlers: Record<string, LayerHandler>
+      paint: Record<string, unknown>
+    }[]
+)
 
 vi.mock("maplibre-gl", () => ({
   Map: class {
     sources = new Set<string>()
     layers = new Set<string>()
+    layerHandlers: Record<string, LayerHandler> = {}
+    paint: Record<string, unknown> = {}
 
     constructor() {
       createdMaps.push(this)
@@ -24,9 +36,16 @@ vi.mock("maplibre-gl", () => ({
 
     isStyleLoaded = () => false
     once = () => undefined
-    on = () => undefined
-    off = () => undefined
-    setPaintProperty = () => undefined
+    on = (event: string, layerId: unknown, handler?: LayerHandler) => {
+      if (typeof layerId === "string") this.layerHandlers[`${event}:${layerId}`] = handler!
+    }
+    off = (event: string, layerId: unknown) => {
+      if (typeof layerId === "string") delete this.layerHandlers[`${event}:${layerId}`]
+    }
+    setPaintProperty = (layerId: string, property: string, value: unknown) => {
+      this.paint[`${layerId}:${property}`] = value
+    }
+    queryRenderedFeatures = () => []
     setFilter = () => undefined
     getCanvas = () => ({ style: {} })
     getSource = (id: string) => (this.sources.has(id) ? {} : undefined)
@@ -139,5 +158,71 @@ describe("map store display state", () => {
 
     expect(getPublicBuildingsData).toHaveBeenCalledTimes(1)
     expect(createdMaps[0].layers.has("public-buildings-fill")).toBe(true)
+  })
+
+  describe("overlay selections", () => {
+    const clickParcel = (parcelId: string) =>
+      createdMaps[0].layerHandlers["click:cadastre-fill"]({
+        point: { x: 0, y: 0 },
+        features: [{ properties: { parcel_id: parcelId, section: "AB", numero: "12" } }]
+      })
+
+    const clickPublicBuilding = () =>
+      createdMaps[0].layerHandlers["click:public-buildings-fill"]({
+        point: { x: 0, y: 0 },
+        features: [{ id: 7, properties: { category: PublicBuildingCategory.SANTE } }]
+      })
+
+    beforeEach(() => {
+      vi.mocked(getPublicBuildingsData).mockResolvedValue({
+        type: "FeatureCollection",
+        features: []
+      })
+    })
+
+    it("hiding an overlay removes its layers, source and click handlers", async () => {
+      const store = useMapStore()
+      store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+      const map = createdMaps[0]
+
+      await store.toggleCadastreLayer()
+      expect(map.layers).toEqual(new Set(["cadastre-fill", "cadastre-border"]))
+      expect(map.layerHandlers["click:cadastre-fill"]).toBeDefined()
+
+      await store.toggleCadastreLayer()
+      expect(map.layers.size).toBe(0)
+      expect(map.sources.size).toBe(0)
+      expect(map.layerHandlers).toEqual({})
+    })
+
+    it("highlights the clicked parcel and restores the default style when cleared", async () => {
+      const store = useMapStore()
+      store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+      await store.toggleCadastreLayer()
+
+      clickParcel("P1")
+      expect(store.selectedCadastreParcel?.parcelId).toBe("P1")
+      expect(createdMaps[0].paint["cadastre-fill:fill-opacity"]).toContain("P1")
+
+      store.clearCadastreSelection()
+      expect(store.selectedCadastreParcel).toBeNull()
+      expect(createdMaps[0].paint["cadastre-fill:fill-opacity"]).toBe(CADASTRE_DEFAULT_FILL_OPACITY)
+    })
+
+    it("selecting a public building clears the parcel, and the other way round", async () => {
+      const store = useMapStore()
+      store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+      await store.toggleCadastreLayer()
+      await store.togglePublicBuildingsLayer()
+
+      clickParcel("P1")
+      clickPublicBuilding()
+      expect(store.selectedPublicBuilding?.id).toBe(7)
+      expect(store.selectedCadastreParcel).toBeNull()
+
+      clickParcel("P2")
+      expect(store.selectedCadastreParcel?.parcelId).toBe("P2")
+      expect(store.selectedPublicBuilding).toBeNull()
+    })
   })
 })
