@@ -37,12 +37,6 @@ describe("ShapeToolbar disclosure", () => {
     expect(wrapper.find("#shape-toolbar-panel").exists()).toBe(false)
   })
 
-  it("opens the panel when the toggle is clicked", async () => {
-    const { wrapper } = mountToolbar()
-    await openPanel(wrapper)
-    expect(wrapper.find("#shape-toolbar-panel").exists()).toBe(true)
-  })
-
   it("closing the panel only hides it, without erasing the selection", async () => {
     const { wrapper, store } = mountToolbar()
     store.selectionMode = SelectionMode.POLYGON

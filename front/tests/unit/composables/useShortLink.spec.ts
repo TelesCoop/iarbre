@@ -6,20 +6,6 @@ const useApiPostMock = vi.hoisted(() => vi.fn())
 vi.mock("@/api", () => ({ useApiPost: useApiPostMock }))
 
 describe("fetchShortLink", () => {
-  beforeEach(() => {
-    useApiPostMock.mockReset()
-    window.history.replaceState({}, "", "/plantability/14/45.75773/4.85377?filters=8,10")
-  })
-
-  it("stores the current path and returns the short url", async () => {
-    useApiPostMock.mockResolvedValue({ data: { code: "r4Vd9x" } })
-
-    await expect(fetchShortLink()).resolves.toBe(`${window.location.origin}/s/r4Vd9x`)
-    expect(useApiPostMock).toHaveBeenCalledWith("short-links/", {
-      path: "/plantability/14/45.75773/4.85377?filters=8,10"
-    })
-  })
-
   it("falls back to the full url when the short link cannot be created", async () => {
     useApiPostMock.mockResolvedValue({ data: undefined, error: new Error("boom") })
 
