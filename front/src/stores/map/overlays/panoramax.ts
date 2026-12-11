@@ -21,7 +21,7 @@ import {
   PANORAMAX_SEQUENCE_COLOR,
   PANORAMAX_SEQUENCE_OPACITY
 } from "@/utils/mapLayers"
-import { defineOverlay, type OverlayContext } from "./defineOverlay"
+import { defineOverlay } from "./defineOverlay"
 
 const pictureBaseColor: DataDrivenPropertyValueSpecification<string> = [
   "case",
@@ -32,36 +32,23 @@ const pictureBaseColor: DataDrivenPropertyValueSpecification<string> = [
 
 const highlightPanoramaxPicture = (map: Map, pictureId: string | null) => {
   if (!map.getLayer(PANORAMAX_PICTURES_LAYER)) return
-
+  const selectedOr = <T>(selected: T, fallback: DataDrivenPropertyValueSpecification<T>) =>
+    (pictureId
+      ? ["match", ["get", "id"], pictureId, selected, fallback]
+      : fallback) as DataDrivenPropertyValueSpecification<T>
   map.setPaintProperty(
     PANORAMAX_PICTURES_LAYER,
     "circle-color",
-    pictureId
-      ? ([
-          "match",
-          ["get", "id"],
-          pictureId,
-          PANORAMAX_SELECTED_PICTURE_COLOR,
-          pictureBaseColor
-        ] as DataDrivenPropertyValueSpecification<string>)
-      : pictureBaseColor
+    selectedOr(PANORAMAX_SELECTED_PICTURE_COLOR, pictureBaseColor)
   )
   map.setPaintProperty(
     PANORAMAX_PICTURES_LAYER,
     "circle-stroke-width",
-    pictureId
-      ? ([
-          "match",
-          ["get", "id"],
-          pictureId,
-          PANORAMAX_SELECTED_PICTURE_STROKE_WIDTH,
-          PANORAMAX_PICTURE_STROKE_WIDTH
-        ] as DataDrivenPropertyValueSpecification<number>)
-      : PANORAMAX_PICTURE_STROKE_WIDTH
+    selectedOr(PANORAMAX_SELECTED_PICTURE_STROKE_WIDTH, PANORAMAX_PICTURE_STROKE_WIDTH)
   )
 }
 
-export const usePanoramaxOverlay = ({ mapInstances }: OverlayContext) => {
+export const usePanoramaxOverlay = (mapInstances: () => Map[]) => {
   const selectedPanoramaxPicture = ref<PanoramaxPicture | null>(null)
   let pendingPanoramaxPictureId: string | null = null
 

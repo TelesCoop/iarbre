@@ -1,14 +1,8 @@
 import { ref, type Ref } from "vue"
 import type { AddLayerObject, Map, MapLayerMouseEvent, SourceSpecification } from "maplibre-gl"
-import type { SelectionMode } from "@/utils/enum"
 import { getTerraDrawBeforeId } from "@/utils/mapTerraDraw"
+import { removeLayersAndSources } from "@/utils/mapIds"
 import { registerLayerInteractions, unregisterLayerInteractions } from "@/utils/mapInteractions"
-
-/** What every overlay module receives from the map store. */
-export interface OverlayContext {
-  mapInstances: () => Map[]
-  selectionMode: Ref<SelectionMode>
-}
 
 export interface OverlaySpec {
   /** Name used in the `cypress: <name> data loaded|removed` logs the e2e tests wait for. */
@@ -22,7 +16,7 @@ export interface OverlaySpec {
   clickableLayerIds?: string[]
   onClick?: (map: Map, e: MapLayerMouseEvent) => void
   onAdded?: (map: Map) => void
-  onRemoved?: (map: Map) => void
+  onRemoved?: () => void
 }
 
 export interface Overlay {
@@ -43,18 +37,16 @@ export const geojsonSource =
 export const defineOverlay = (spec: OverlaySpec): Overlay => {
   const isVisible = ref(false)
   const clickableLayerIds = spec.clickableLayerIds ?? []
-
-  const addSource = async (map: Map): Promise<boolean> => {
-    if (map.getSource(spec.sourceId)) return true
-    const pending = spec.source()
-    const source = pending instanceof Promise ? await pending : pending
-    if (!source || !isVisible.value) return false
-    if (!map.getSource(spec.sourceId)) map.addSource(spec.sourceId, source)
-    return true
-  }
+  const layerIds = spec.layers.map(({ id }) => id)
 
   const add = async (map: Map) => {
-    if (!(await addSource(map))) return
+    if (!map.getSource(spec.sourceId)) {
+      // shortcut: layers are added one tick after the source even for static sources, add a
+      // synchronous path if code ever chains data type or basemap changes in one function.
+      const source = await spec.source()
+      if (!source || !isVisible.value) return
+      if (!map.getSource(spec.sourceId)) map.addSource(spec.sourceId, source)
+    }
 
     const beforeId = getTerraDrawBeforeId(map)
     for (const layer of spec.layers) {
@@ -77,15 +69,10 @@ export const defineOverlay = (spec: OverlaySpec): Overlay => {
   const remove = (map: Map) => {
     clickableLayerIds.forEach((layerId) => unregisterLayerInteractions(map, layerId))
     if (clickableLayerIds.length > 0) map.getCanvas().style.cursor = ""
-
-    for (const { id } of [...spec.layers].reverse()) {
-      if (map.getLayer(id)) map.removeLayer(id)
-    }
-    if (map.getSource(spec.sourceId)) map.removeSource(spec.sourceId)
-    spec.onRemoved?.(map)
-
+    removeLayersAndSources(map, [...layerIds].reverse(), [spec.sourceId])
+    spec.onRemoved?.()
     map.once("render", () => console.info(`cypress: ${spec.name} data removed`))
   }
 
-  return { isVisible, layerId: spec.layers[0].id, add, remove }
+  return { isVisible, layerId: layerIds[0], add, remove }
 }

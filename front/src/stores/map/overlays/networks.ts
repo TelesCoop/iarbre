@@ -5,12 +5,12 @@ import { MAX_ZOOM } from "@/utils/constants"
 import { ALL_NETWORKS, Network } from "@/utils/enum"
 import { NETWORK_COLORS, NETWORK_FILL_OPACITY, NETWORKS_MIN_ZOOM } from "@/utils/mapLayers"
 import { toggleValue } from "@/utils/array"
-import { defineOverlay, type OverlayContext } from "./defineOverlay"
+import { defineOverlay } from "./defineOverlay"
 
 const SOURCE_ID = "networks-source"
 const FILL_LAYER = "networks-fill"
 
-export const useNetworksOverlay = ({ mapInstances }: OverlayContext) => {
+export const useNetworksOverlay = (mapInstances: () => Map[]) => {
   const selectedNetworks = ref<Network[]>(ALL_NETWORKS)
 
   const applyNetworkFilter = (map: Map) => {

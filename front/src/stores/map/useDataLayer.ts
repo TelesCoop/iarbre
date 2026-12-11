@@ -1,6 +1,5 @@
 import { ref, type Ref } from "vue"
 import type { Map, MapGeoJSONFeature, RasterDEMTileSource } from "maplibre-gl"
-import { getFullBaseApiUrl } from "@/api"
 import { DEFAULT_MAP_CENTER } from "@/utils/constants"
 import { DataType, DataTypeToGeolevel, GeoLevel, SelectionMode } from "@/utils/enum"
 import { getVegetationHeightAtPoint } from "@/services/vegetationService"
@@ -12,35 +11,35 @@ import {
   normalizeHeightRanges,
   type HeightRange
 } from "@/utils/vegetation"
-import { DEFAULT_HOUR, HOURLY_RASTERS, buildTileUrl, type Hour } from "@/utils/hourlyRaster"
+import { DEFAULT_HOUR, HOURLY_RASTERS, type Hour } from "@/utils/hourlyRaster"
 import { DEFAULT_PET_YEAR } from "@/utils/pet"
 import { LocalStorageHandler } from "@/utils/LocalStorageHandler"
 import {
-  extractFeatureProperties,
+  PUBLIC_BUILDINGS_FILL_LAYER,
+  PUBLIC_BUILDINGS_POINT_LAYER,
   extractFeatureProperty,
   getLayerId,
-  getSourceId
+  getSourceId,
+  removeLayersAndSources
 } from "@/utils/mapIds"
 import {
-  clearSelectionOutline2D,
-  clearSelectionWall3D,
+  clearSelectionHighlight,
   drawClickMarker,
   hasClickMarker,
-  removeClickMarker,
-  showSelectionOutline2D,
-  showSelectionWall3D
+  highlightSelection,
+  removeClickMarker
 } from "@/utils/mapSelection"
 import { getTerraDrawBeforeId } from "@/utils/mapTerraDraw"
 import {
   buildDataLayer,
   buildDataSource,
   getExtrusionHeightExpression,
+  hourlyRasterTileUrl,
   type DataLayerOptions
 } from "@/utils/mapDataLayer"
 import { hasRenderedFeatureAt } from "@/utils/mapInteractions"
 import { PANORAMAX_PICTURES_LAYER } from "@/utils/panoramax"
 import type { useContextData } from "@/composables/useContextData"
-import { PUBLIC_BUILDINGS_CLICKABLE_LAYERS } from "./overlays/publicBuildings"
 
 const isHeightRange = (range: unknown): range is HeightRange => {
   if (typeof range !== "object" || range === null) return false
@@ -52,6 +51,13 @@ const loadStoredHeightRanges = (): HeightRange[] => {
   const stored = LocalStorageHandler.getItem("vegestrateHeightRanges")
   return Array.isArray(stored) ? normalizeHeightRanges(stored.filter(isHeightRange)) : []
 }
+
+/** Overlay layers whose clicks take precedence over the data layer. */
+const CLICK_PRIORITY_LAYERS = [
+  PANORAMAX_PICTURES_LAYER,
+  PUBLIC_BUILDINGS_FILL_LAYER,
+  PUBLIC_BUILDINGS_POINT_LAYER
+]
 
 interface DataLayerContext {
   mapInstances: () => Map[]
@@ -110,19 +116,12 @@ export const useDataLayer = ({
   })
 
   const applySelectionHighlight = (map: Map) => {
-    clearSelectionWall3D(map)
-    clearSelectionOutline2D(map)
     const selection = selectedFeatureInfo.value
-    if (!selection) return
-    if (use3D.value) {
-      const heightExpression = getExtrusionHeightExpression(
-        selection.datatype,
-        vulnerabilityMode.value
-      )
-      showSelectionWall3D(map, selection.geometry, selection.properties, heightExpression)
-    } else {
-      showSelectionOutline2D(map, selection.geometry)
-    }
+    const extrusionHeight =
+      use3D.value && selection
+        ? getExtrusionHeightExpression(selection.datatype, vulnerabilityMode.value)
+        : undefined
+    highlightSelection(map, selection, extrusionHeight)
   }
 
   const applyTileSelection = (
@@ -132,46 +131,32 @@ export const useDataLayer = ({
     features: MapGeoJSONFeature[],
     lngLat: { lng: number; lat: number }
   ) => {
-    const featureId = extractFeatureProperty(features, datatype, geolevel, "id")
-    const score = extractFeatureProperty(features, datatype, geolevel, "indice")
-    const sourceValues =
-      getScoreDistribution(extractFeatureProperties(features, datatype, geolevel)) ??
-      extractFeatureProperty(features, datatype, geolevel, "source_values")
-    const vulnScoreDay =
+    const property = (name?: string) => extractFeatureProperty(features, datatype, geolevel, name)
+    const isBivariateTile =
       geolevel === GeoLevel.TILE && datatype === DataType.PLANTABILITY_VULNERABILITY
-        ? extractFeatureProperty(features, datatype, geolevel, "vulnerability_indice_day")
-        : undefined
-    const vulnScoreNight =
-      geolevel === GeoLevel.TILE && datatype === DataType.PLANTABILITY_VULNERABILITY
-        ? extractFeatureProperty(features, datatype, geolevel, "vulnerability_indice_night")
-        : undefined
-    if (datatype === DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY) {
-      drawClickMarker(map, lngLat.lat, lngLat.lng, "square")
-      selectedFeatureInfo.value = null
-      applySelectionHighlight(map)
-    } else {
-      selectedFeatureInfo.value = {
-        datatype,
-        geometry: features[0].geometry,
-        properties: features[0].properties ?? {}
-      }
-      applySelectionHighlight(map)
-    }
+    const isBiosphere = datatype === DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY
+    const featureId = property("id")
+    const score = property("indice")
+    const sourceValues = getScoreDistribution(property()) ?? property("source_values")
+
+    if (isBiosphere) drawClickMarker(map, lngLat.lat, lngLat.lng, "square")
+    selectedFeatureInfo.value = isBiosphere
+      ? null
+      : { datatype, geometry: features[0].geometry, properties: features[0].properties ?? {} }
+    applySelectionHighlight(map)
+
     // Highlight cell in the legend that correspond to clicked tile
-    if (geolevel === GeoLevel.TILE && datatype === DataType.PLANTABILITY_VULNERABILITY) {
-      const properties = features[0].properties
-      if (
-        properties &&
-        properties.indice !== undefined &&
-        properties.vulnerability_indice_day !== undefined
-      ) {
-        selectedLegendCell.value = getBivariateCoordinates(
-          properties.indice,
-          properties.vulnerability_indice_day
-        )
-      }
-    } else {
+    const properties = features[0].properties
+    if (!isBivariateTile) {
       selectedLegendCell.value = null
+    } else if (
+      properties?.indice !== undefined &&
+      properties.vulnerability_indice_day !== undefined
+    ) {
+      selectedLegendCell.value = getBivariateCoordinates(
+        properties.indice,
+        properties.vulnerability_indice_day
+      )
     }
 
     clickCoordinates.value = { lat: lngLat.lat, lng: lngLat.lng }
@@ -183,9 +168,15 @@ export const useDataLayer = ({
       map.getZoom() < PLANTABILITY_DETAIL_ZOOM
     ) {
       contextData.setData(featureId, score, sourceValues)
-    } else if (geolevel === GeoLevel.TILE && datatype === DataType.PLANTABILITY_VULNERABILITY) {
-      contextData.setData(featureId, score, sourceValues, vulnScoreDay, vulnScoreNight)
-    } else if (datatype === DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY) {
+    } else if (isBivariateTile) {
+      contextData.setData(
+        featureId,
+        score,
+        sourceValues,
+        property("vulnerability_indice_day"),
+        property("vulnerability_indice_night")
+      )
+    } else if (isBiosphere) {
       contextData.setData(featureId, score, undefined, undefined, undefined, lngLat.lat, lngLat.lng)
     } else {
       contextData.setData(featureId)
@@ -228,14 +219,7 @@ export const useDataLayer = ({
       if (selectionMode.value !== SelectionMode.POINT) {
         return
       }
-      if (
-        hasRenderedFeatureAt(map, e.point, [
-          PANORAMAX_PICTURES_LAYER,
-          ...PUBLIC_BUILDINGS_CLICKABLE_LAYERS
-        ])
-      ) {
-        return
-      }
+      if (hasRenderedFeatureAt(map, e.point, CLICK_PRIORITY_LAYERS)) return
       applyTileSelection(map, datatype, geolevel, e.features!, {
         lng: e.lngLat.lng,
         lat: e.lngLat.lat
@@ -302,17 +286,9 @@ export const useDataLayer = ({
   /** Remove the layer and source of a data type, with the click marker and the selection highlight. */
   const removeDataLayer = (map: Map, datatype: DataType) => {
     removeClickMarker(map)
-    clearSelectionWall3D(map)
-    clearSelectionOutline2D(map)
+    clearSelectionHighlight(map)
     const geolevel = DataTypeToGeolevel[datatype]
-    const layerId = getLayerId(datatype, geolevel)
-    if (map.getLayer(layerId)) {
-      map.removeLayer(layerId)
-    }
-    const sourceId = getSourceId(datatype, geolevel)
-    if (map.getSource(sourceId)) {
-      map.removeSource(sourceId)
-    }
+    removeLayersAndSources(map, [getLayerId(datatype, geolevel)], [getSourceId(datatype, geolevel)])
   }
 
   const resetDataSelection = () => {
@@ -363,12 +339,7 @@ export const useDataLayer = ({
     if (!hourlyRaster) return
     const sourceId = getSourceId(datatype, DataTypeToGeolevel[datatype])
     const source = map.getSource<RasterDEMTileSource>(sourceId)
-    const tileUrl = buildTileUrl(
-      getFullBaseApiUrl(),
-      hourlyRaster,
-      rasterHour.value,
-      rasterYear.value
-    )
+    const tileUrl = hourlyRasterTileUrl(hourlyRaster, dataLayerOptions())
     if (!source || source.tiles[0] === tileUrl) return
     if (!map.isSourceLoaded(sourceId)) {
       map.once("idle", () => applyHourlyRasterTilesOnceLoaded(map))

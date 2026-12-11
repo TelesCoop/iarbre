@@ -1,33 +1,37 @@
 import { computed } from "vue"
+import type { Ref } from "vue"
 import type { Map } from "maplibre-gl"
-import { ALL_NETWORKS, ALL_PUBLIC_BUILDING_CATEGORIES, OverlayLayer } from "@/utils/enum"
+import {
+  ALL_NETWORKS,
+  ALL_PUBLIC_BUILDING_CATEGORIES,
+  OverlayLayer,
+  type SelectionMode
+} from "@/utils/enum"
 import { NETWORKS_MIN_ZOOM } from "@/utils/mapLayers"
 import { PANORAMAX_ACTIVATION_ZOOM } from "@/utils/panoramax"
 import type { MapDisplayState } from "@/types/map"
-import type { Overlay, OverlayContext } from "./overlays/defineOverlay"
-import { useQPVOverlay } from "./overlays/qpv"
-import { useBoundaryOverlay } from "./overlays/boundary"
+import { PUBLIC_BUILDINGS_FILL_LAYER, PUBLIC_BUILDINGS_POINT_LAYER } from "@/utils/mapIds"
+import type { Overlay } from "./overlays/defineOverlay"
+import { useBoundaryOverlay, useQPVOverlay } from "./overlays/casedLines"
 import { useCadastreOverlay } from "./overlays/cadastre"
-import {
-  PUBLIC_BUILDINGS_CLICKABLE_LAYERS,
-  usePublicBuildingsOverlay
-} from "./overlays/publicBuildings"
+import { usePublicBuildingsOverlay } from "./overlays/publicBuildings"
 import { useNetworksOverlay } from "./overlays/networks"
 import { usePanoramaxOverlay } from "./overlays/panoramax"
 
 /** Overlay layers drawn on top of the data layer, shared by every map instance. */
-export const useOverlayLayers = (context: OverlayContext) => {
+export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<SelectionMode>) => {
   const qpv = useQPVOverlay()
   const boundary = useBoundaryOverlay()
-  const networks = useNetworksOverlay(context)
-  const panoramax = usePanoramaxOverlay(context)
+  const networks = useNetworksOverlay(mapInstances)
+  const panoramax = usePanoramaxOverlay(mapInstances)
   const publicBuildings = usePublicBuildingsOverlay({
-    ...context,
+    mapInstances,
+    selectionMode,
     onBuildingSelected: () => cadastre.clearCadastreSelection()
   })
   const cadastre = useCadastreOverlay({
-    ...context,
-    priorityLayerIds: PUBLIC_BUILDINGS_CLICKABLE_LAYERS,
+    mapInstances,
+    priorityLayerIds: [PUBLIC_BUILDINGS_FILL_LAYER, PUBLIC_BUILDINGS_POINT_LAYER],
     onParcelSelected: publicBuildings.clearPublicBuildingSelection
   })
 
@@ -48,7 +52,7 @@ export const useOverlayLayers = (context: OverlayContext) => {
     const { isVisible, add, remove } = overlays[layer]
     isVisible.value = !isVisible.value
 
-    for (const map of context.mapInstances()) {
+    for (const map of mapInstances()) {
       if (isVisible.value) {
         await add(map)
       } else {
@@ -87,16 +91,12 @@ export const useOverlayLayers = (context: OverlayContext) => {
   }
 
   const zoomInAtLeastTo = (zoom: number) => {
-    for (const map of context.mapInstances()) {
+    for (const map of mapInstances()) {
       if (map.getZoom() < zoom) {
         map.easeTo({ zoom, duration: 600 })
       }
     }
   }
-
-  const toggleQPVLayer = () => toggleOverlayLayer(OverlayLayer.QPV)
-  const toggleBoundaryLayer = () => toggleOverlayLayer(OverlayLayer.BOUNDARY)
-  const toggleCadastreLayer = () => toggleOverlayLayer(OverlayLayer.CADASTRE)
 
   const togglePublicBuildingsLayer = () => {
     if (publicBuildings.overlay.isVisible.value) publicBuildings.clearPublicBuildingSelection()
@@ -121,11 +121,11 @@ export const useOverlayLayers = (context: OverlayContext) => {
     restoreOverlays,
     zoomInAtLeastTo,
     showQPVLayer: qpv.isVisible,
-    toggleQPVLayer,
+    toggleQPVLayer: () => toggleOverlayLayer(OverlayLayer.QPV),
     showBoundaryLayer: boundary.isVisible,
-    toggleBoundaryLayer,
+    toggleBoundaryLayer: () => toggleOverlayLayer(OverlayLayer.BOUNDARY),
     showCadastreLayer: cadastre.overlay.isVisible,
-    toggleCadastreLayer,
+    toggleCadastreLayer: () => toggleOverlayLayer(OverlayLayer.CADASTRE),
     selectedCadastreParcel: cadastre.selectedCadastreParcel,
     clearCadastreSelection: cadastre.clearCadastreSelection,
     showPanoramaxLayer: panoramax.overlay.isVisible,

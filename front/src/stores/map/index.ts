@@ -14,11 +14,11 @@ import {
 } from "@/utils/biosphere_functional_integrity"
 import { getLayerId, getSourceId } from "@/utils/mapIds"
 import { keepTerraDrawLayers } from "@/utils/mapTerraDraw"
+import { createMapControls } from "@/utils/mapControls"
 import type { MapDisplayState } from "@/types/map"
 import { useOverlayLayers } from "./useOverlayLayers"
 import { useShapeSelection } from "./useShapeSelection"
 import { useDataLayer } from "./useDataLayer"
-import { useMapControls } from "./useMapControls"
 
 export const useMapStore = defineStore("map", () => {
   const mapInstancesByIds = ref<Record<string, Map>>({})
@@ -50,10 +50,7 @@ export const useMapStore = defineStore("map", () => {
     restoreOverlays,
     zoomInAtLeastTo,
     ...overlayLayersApi
-  } = useOverlayLayers({
-    mapInstances,
-    selectionMode
-  })
+  } = useOverlayLayers(mapInstances, selectionMode)
 
   const {
     clearAllFilters,
@@ -64,7 +61,7 @@ export const useMapStore = defineStore("map", () => {
     filteredValues,
     toggleFilter,
     activeFiltersCount
-  } = useMapFilters()
+  } = useMapFilters({ mapInstances, selectedDataType, vulnerabilityMode })
 
   const {
     addDataLayer,
@@ -85,16 +82,16 @@ export const useMapStore = defineStore("map", () => {
     contextData
   })
 
-  const { setupControls, removeControls } = useMapControls(use3D, toggle3D)
+  const { setupControls, removeControls } = createMapControls(use3D, toggle3D)
 
   const toggleAndApplyFilter = (value: number | string) => {
     toggleFilter(value)
-    applyFilters(mapInstancesByIds, selectedDataType, vulnerabilityMode)
+    applyFilters()
   }
 
   const resetFilters = () => {
     clearAllFilters()
-    applyFilters(mapInstancesByIds, selectedDataType, vulnerabilityMode)
+    applyFilters()
   }
 
   watch(
@@ -104,12 +101,27 @@ export const useMapStore = defineStore("map", () => {
       setFilteredValues(
         isDetail ? toDetailFilters(filteredValues.value) : toCoarseFilters(filteredValues.value)
       )
-      applyFilters(mapInstancesByIds, selectedDataType, vulnerabilityMode)
+      applyFilters()
     }
   )
 
   const getMapInstance = (mapId: string): Map => {
     return mapInstancesByIds.value[mapId]
+  }
+
+  /** Rebuild the layers of every map, `replace` swapping the data layer or the style in between. */
+  const rebuildMaps = (replace: (map: Map) => void) => {
+    mapInstances().forEach((map) => {
+      // Clear overlay layers before removing sources
+      removeOverlayLayers(map)
+      removeControls(map)
+      replace(map)
+      addDataLayer(map)
+      addVisibleOverlayLayers(map)
+      setupControls(map)
+      // MapComponent is listening to moveend event
+      map.fire("moveend")
+    })
   }
 
   const changeDataType = (datatype: DataType) => {
@@ -119,19 +131,7 @@ export const useMapStore = defineStore("map", () => {
     clearAllFilters()
     contextData.removeData()
     resetDataSelection()
-
-    mapInstances().forEach((mapInstance) => {
-      // Clear overlay layers before removing sources
-      removeOverlayLayers(mapInstance)
-      removeDataLayer(mapInstance, previousDataType)
-      removeControls(mapInstance)
-      addDataLayer(mapInstance)
-      addVisibleOverlayLayers(mapInstance)
-      setupControls(mapInstance)
-      // MapComponent is listening to moveend event
-      mapInstance.fire("moveend")
-    })
-
+    rebuildMaps((map) => removeDataLayer(map, previousDataType))
     recalculateShapeSelection()
   }
 
@@ -146,16 +146,9 @@ export const useMapStore = defineStore("map", () => {
 
   const changeMapStyle = (mapstyle: MapStyle) => {
     selectedMapStyle.value = mapstyle
-    mapInstances().forEach((mapInstance) => {
-      removeControls(mapInstance)
-      // Clear overlay layers before style change
-      removeOverlayLayers(mapInstance)
-      mapInstance.setStyle(loadMapStyle(mapstyle), { transformStyle: keepTerraDrawLayers })
-      addDataLayer(mapInstance)
-      setupControls(mapInstance)
-      addVisibleOverlayLayers(mapInstance)
-      mapInstance.fire("moveend")
-    })
+    rebuildMaps((map) =>
+      map.setStyle(loadMapStyle(mapstyle), { transformStyle: keepTerraDrawLayers })
+    )
   }
 
   const initMap = (
@@ -188,7 +181,7 @@ export const useMapStore = defineStore("map", () => {
       setupControls(mapInstance)
       addDataLayer(mapInstance)
       if (initialFilters.length > 0) {
-        applyFilters(mapInstancesByIds, selectedDataType, vulnerabilityMode)
+        applyFilters()
       }
       addVisibleOverlayLayers(mapInstance)
       initShapeDrawing(mapInstance)

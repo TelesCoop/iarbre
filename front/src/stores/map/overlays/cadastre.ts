@@ -1,5 +1,5 @@
 import { ref } from "vue"
-import type { Map, MapLayerMouseEvent } from "maplibre-gl"
+import type { ExpressionSpecification, Map, MapLayerMouseEvent } from "maplibre-gl"
 import { getFullBaseApiUrl } from "@/api"
 import { MAX_ZOOM, MIN_ZOOM } from "@/utils/constants"
 import {
@@ -12,7 +12,7 @@ import {
   CADASTRE_SELECTED_FILL_OPACITY
 } from "@/utils/mapLayers"
 import { hasRenderedFeatureAt } from "@/utils/mapInteractions"
-import { defineOverlay, type OverlayContext } from "./defineOverlay"
+import { defineOverlay } from "./defineOverlay"
 
 const SOURCE_ID = "cadastre-source"
 const SOURCE_LAYER = "cadastre--cadastre"
@@ -26,7 +26,35 @@ export interface CadastreParcel {
   surface: number | null
 }
 
-interface CadastreOverlayOptions extends OverlayContext {
+/** Highlight a parcel, or reset every parcel to the default style when `parcelId` is null. */
+const highlightParcel = (map: Map, parcelId: string | null) => {
+  if (!map.getLayer(FILL_LAYER)) return
+  const selectedOr = (selected: number, fallback: number): ExpressionSpecification => [
+    "match",
+    ["get", "parcel_id"],
+    parcelId ?? "",
+    selected,
+    fallback
+  ]
+  map.setPaintProperty(
+    FILL_LAYER,
+    "fill-opacity",
+    selectedOr(CADASTRE_SELECTED_FILL_OPACITY, CADASTRE_DEFAULT_FILL_OPACITY)
+  )
+  map.setPaintProperty(
+    BORDER_LAYER,
+    "line-width",
+    selectedOr(CADASTRE_SELECTED_BORDER_WIDTH, CADASTRE_BORDER_WIDTH)
+  )
+  map.setPaintProperty(
+    BORDER_LAYER,
+    "line-opacity",
+    selectedOr(CADASTRE_SELECTED_BORDER_OPACITY, CADASTRE_BORDER_OPACITY)
+  )
+}
+
+interface CadastreOverlayOptions {
+  mapInstances: () => Map[]
   /** Layers drawn above the parcels whose clicks take precedence. */
   priorityLayerIds: string[]
   onParcelSelected: () => void
@@ -45,36 +73,13 @@ export const useCadastreOverlay = ({
     onParcelSelected()
 
     const featureProps = e.features[0].properties
-    const parcelId = featureProps.parcel_id
-
     selectedCadastreParcel.value = {
-      parcelId: parcelId ?? "",
+      parcelId: featureProps.parcel_id ?? "",
       section: featureProps.section ?? "",
       numero: featureProps.numero ?? "",
       surface: featureProps.surface ?? null
     }
-
-    map.setPaintProperty(FILL_LAYER, "fill-opacity", [
-      "match",
-      ["get", "parcel_id"],
-      parcelId,
-      CADASTRE_SELECTED_FILL_OPACITY,
-      CADASTRE_DEFAULT_FILL_OPACITY
-    ])
-    map.setPaintProperty(BORDER_LAYER, "line-width", [
-      "match",
-      ["get", "parcel_id"],
-      parcelId,
-      CADASTRE_SELECTED_BORDER_WIDTH,
-      CADASTRE_BORDER_WIDTH
-    ])
-    map.setPaintProperty(BORDER_LAYER, "line-opacity", [
-      "match",
-      ["get", "parcel_id"],
-      parcelId,
-      CADASTRE_SELECTED_BORDER_OPACITY,
-      CADASTRE_BORDER_OPACITY
-    ])
+    highlightParcel(map, featureProps.parcel_id)
   }
 
   const overlay = defineOverlay({
@@ -119,13 +124,7 @@ export const useCadastreOverlay = ({
   const clearCadastreSelection = () => {
     if (!selectedCadastreParcel.value) return
     selectedCadastreParcel.value = null
-
-    for (const map of mapInstances()) {
-      if (!map.getLayer(FILL_LAYER)) continue
-      map.setPaintProperty(FILL_LAYER, "fill-opacity", CADASTRE_DEFAULT_FILL_OPACITY)
-      map.setPaintProperty(BORDER_LAYER, "line-width", CADASTRE_BORDER_WIDTH)
-      map.setPaintProperty(BORDER_LAYER, "line-opacity", CADASTRE_BORDER_OPACITY)
-    }
+    mapInstances().forEach((map) => highlightParcel(map, null))
   }
 
   return { overlay, selectedCadastreParcel, clearCadastreSelection }

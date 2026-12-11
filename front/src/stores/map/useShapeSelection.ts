@@ -68,27 +68,19 @@ export const useShapeSelection = ({
   const performCalculation = async () => {
     isCalculating.value = true
     contextData.error.value = false
-    const loadingStartTime = Date.now()
 
-    try {
-      const scores = await shapeDrawing.getScoresInShape(selectedDataType.value)
-
-      if (scores) {
-        contextData.data.value = scores
-      }
-    } catch (e) {
-      console.error("Error retrieving scores in shape:", e)
+    const [result] = await Promise.allSettled([
+      shapeDrawing.getScoresInShape(selectedDataType.value),
+      new Promise((resolve) => setTimeout(resolve, MIN_LOADING_DURATION_MS))
+    ])
+    if (result.status === "rejected") {
+      console.error("Error retrieving scores in shape:", result.reason)
       contextData.data.value = null
       contextData.error.value = true
-    } finally {
-      const loadingDuration = Date.now() - loadingStartTime
-      if (loadingDuration < MIN_LOADING_DURATION_MS) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, MIN_LOADING_DURATION_MS - loadingDuration)
-        )
-      }
-      isCalculating.value = false
+    } else if (result.value) {
+      contextData.data.value = result.value
     }
+    isCalculating.value = false
   }
 
   const finishShapeSelection = useDebounceFn(performCalculation, 500, { maxWait: 1000 })

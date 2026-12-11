@@ -1,4 +1,4 @@
-import { ref, watch } from "vue"
+import { ref, watch, type Ref } from "vue"
 import type { ExpressionSpecification, FilterSpecification, Map } from "maplibre-gl"
 import {
   getPublicBuildingsData,
@@ -16,13 +16,13 @@ import {
   PUBLIC_BUILDING_SELECTED_CIRCLE_RADIUS
 } from "@/utils/mapLayers"
 import { toggleValue } from "@/utils/array"
-import { defineOverlay, geojsonSource, type OverlayContext } from "./defineOverlay"
+import { PUBLIC_BUILDINGS_FILL_LAYER, PUBLIC_BUILDINGS_POINT_LAYER } from "@/utils/mapIds"
+import { defineOverlay, geojsonSource } from "./defineOverlay"
 
 const SOURCE_ID = "public-buildings-source"
-const FILL_LAYER = "public-buildings-fill"
+const FILL_LAYER = PUBLIC_BUILDINGS_FILL_LAYER
 const BORDER_LAYER = "public-buildings-border"
-const POINT_LAYER = "public-buildings-point"
-export const PUBLIC_BUILDINGS_CLICKABLE_LAYERS = [FILL_LAYER, POINT_LAYER]
+const POINT_LAYER = PUBLIC_BUILDINGS_POINT_LAYER
 
 const publicBuildingColor = [
   "match",
@@ -31,7 +31,9 @@ const publicBuildingColor = [
   PUBLIC_BUILDING_COLORS[PublicBuildingCategory.ADMINISTRATIF]
 ] as unknown as ExpressionSpecification
 
-interface PublicBuildingsOverlayOptions extends OverlayContext {
+interface PublicBuildingsOverlayOptions {
+  mapInstances: () => Map[]
+  selectionMode: Ref<SelectionMode>
   onBuildingSelected: () => void
 }
 
@@ -126,7 +128,7 @@ export const usePublicBuildingsOverlay = ({
         }
       }
     ],
-    clickableLayerIds: PUBLIC_BUILDINGS_CLICKABLE_LAYERS,
+    clickableLayerIds: [FILL_LAYER, POINT_LAYER],
     onClick: (_map, e) => {
       if (selectionMode.value !== SelectionMode.POINT) return
       const feature = e.features?.[0]

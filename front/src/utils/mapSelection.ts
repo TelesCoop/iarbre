@@ -1,5 +1,11 @@
-import { Map, type DataDrivenPropertyValueSpecification, type GeoJSONSource } from "maplibre-gl"
+import type {
+  AddLayerObject,
+  DataDrivenPropertyValueSpecification,
+  GeoJSONSource,
+  Map
+} from "maplibre-gl"
 import { getTerraDrawBeforeId } from "@/utils/mapTerraDraw"
+import { removeLayersAndSources } from "@/utils/mapIds"
 import {
   QPV_BORDER_COLOR,
   QPV_CASING_COLOR,
@@ -12,6 +18,11 @@ import {
 // the quads as their own white fill-extrusion layer at the tile's height: a
 // ring of thin vertical walls around the tile, with no flat top to read as a cap.
 export const METERS_PER_DEGREE_LAT = 111320
+
+const metersToDegrees = (meters: number, lat: number) => ({
+  lat: meters / METERS_PER_DEGREE_LAT,
+  lng: meters / (METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180))
+})
 
 export const buildSelectionWallPolygons = (
   geometry: { type: string; coordinates: any },
@@ -56,88 +67,91 @@ export const buildSelectionWallPolygons = (
   return quads
 }
 
-const SELECTION_WALL_SOURCE = "ifb-selection-wall-source"
+/** Replace the data of a GeoJSON source, adding the source and its layers the first time. */
+const setGeoJSON = (
+  map: Map,
+  sourceId: string,
+  data: GeoJSON.GeoJSON,
+  layers: AddLayerObject[],
+  beforeId?: string
+) => {
+  const source = map.getSource<GeoJSONSource>(sourceId)
+  if (source) {
+    source.setData(data)
+    return
+  }
+  map.addSource(sourceId, { type: "geojson", data })
+  layers.forEach((layer) => map.addLayer(layer, beforeId))
+}
+
+const SELECTION_SOURCE = "ifb-selection-source"
 const SELECTION_WALL_LAYER = "ifb-selection-wall-layer"
+const SELECTION_OUTLINE_LAYER = "ifb-selection-outline-layer"
 const SELECTION_WALL_HALF_WIDTH_M = 1
 
-export const showSelectionWall3D = (
-  map: Map,
-  geometry: any,
-  properties: Record<string, any>,
-  heightExpression: DataDrivenPropertyValueSpecification<number>
-) => {
-  if (!geometry) return
+export const clearSelectionHighlight = (map: Map) =>
+  removeLayersAndSources(map, [SELECTION_WALL_LAYER, SELECTION_OUTLINE_LAYER], [SELECTION_SOURCE])
 
-  const wallCollection = {
-    type: "FeatureCollection" as const,
-    features: buildSelectionWallPolygons(geometry, SELECTION_WALL_HALF_WIDTH_M).map(
+/**
+ * White outline around the selected tile, drawn from its stored geometry: a line in 2D,
+ * thin walls at the tile height in 3D (when `extrusionHeight` is given).
+ */
+export const highlightSelection = (
+  map: Map,
+  selection: { geometry: any; properties: Record<string, any> } | null,
+  extrusionHeight?: DataDrivenPropertyValueSpecification<number>
+) => {
+  clearSelectionHighlight(map)
+  if (!selection?.geometry) return
+
+  if (!extrusionHeight) {
+    setGeoJSON(
+      map,
+      SELECTION_SOURCE,
+      { type: "Feature", geometry: selection.geometry, properties: {} },
+      [
+        {
+          id: SELECTION_OUTLINE_LAYER,
+          type: "line",
+          source: SELECTION_SOURCE,
+          paint: { "line-color": "#FFFFFF", "line-width": 4 }
+        }
+      ],
+      getTerraDrawBeforeId(map)
+    )
+    return
+  }
+
+  const walls: GeoJSON.FeatureCollection = {
+    type: "FeatureCollection",
+    features: buildSelectionWallPolygons(selection.geometry, SELECTION_WALL_HALF_WIDTH_M).map(
       (coordinates) => ({
-        type: "Feature" as const,
-        geometry: { type: "Polygon" as const, coordinates },
-        properties: { ...properties }
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates },
+        properties: { ...selection.properties }
       })
     )
   }
-
-  map.addSource(SELECTION_WALL_SOURCE, { type: "geojson", data: wallCollection })
-  map.addLayer(
-    {
-      id: SELECTION_WALL_LAYER,
-      type: "fill-extrusion",
-      source: SELECTION_WALL_SOURCE,
-      paint: {
-        "fill-extrusion-color": "#FFFFFF",
-        "fill-extrusion-height": heightExpression,
-        "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 1,
-        "fill-extrusion-vertical-gradient": false
+  setGeoJSON(
+    map,
+    SELECTION_SOURCE,
+    walls,
+    [
+      {
+        id: SELECTION_WALL_LAYER,
+        type: "fill-extrusion",
+        source: SELECTION_SOURCE,
+        paint: {
+          "fill-extrusion-color": "#FFFFFF",
+          "fill-extrusion-height": extrusionHeight,
+          "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": 1,
+          "fill-extrusion-vertical-gradient": false
+        }
       }
-    },
+    ],
     getTerraDrawBeforeId(map)
   )
-}
-
-export const clearSelectionWall3D = (map: Map) => {
-  if (map.getLayer(SELECTION_WALL_LAYER)) {
-    map.removeLayer(SELECTION_WALL_LAYER)
-  }
-  if (map.getSource(SELECTION_WALL_SOURCE)) {
-    map.removeSource(SELECTION_WALL_SOURCE)
-  }
-}
-
-const SELECTION_OUTLINE_SOURCE = "ifb-selection-outline-source"
-const SELECTION_OUTLINE_LAYER = "ifb-selection-outline-layer"
-
-// Draws the white outline around a selected 2D tile, straight from its
-// stored geometry (own source + layer, same idea as the 3D wall above).
-export const showSelectionOutline2D = (map: Map, geometry: any) => {
-  if (!geometry) return
-
-  const outline = { type: "Feature" as const, geometry, properties: {} }
-
-  map.addSource(SELECTION_OUTLINE_SOURCE, { type: "geojson", data: outline })
-  map.addLayer(
-    {
-      id: SELECTION_OUTLINE_LAYER,
-      type: "line",
-      source: SELECTION_OUTLINE_SOURCE,
-      paint: {
-        "line-color": "#FFFFFF",
-        "line-width": 4
-      }
-    },
-    getTerraDrawBeforeId(map)
-  )
-}
-
-export const clearSelectionOutline2D = (map: Map) => {
-  if (map.getLayer(SELECTION_OUTLINE_LAYER)) {
-    map.removeLayer(SELECTION_OUTLINE_LAYER)
-  }
-  if (map.getSource(SELECTION_OUTLINE_SOURCE)) {
-    map.removeSource(SELECTION_OUTLINE_SOURCE)
-  }
 }
 
 const CLICK_MARKER_SOURCE = "ifb-click-square-source"
@@ -146,6 +160,7 @@ const CLICK_MARKER_LAYER = "ifb-click-square-layer"
 const IFB_CLICK_CIRCLE_SOURCE = "ifb-click-circle-source"
 const IFB_CLICK_CIRCLE_LAYER = "ifb-click-circle-layer"
 const IFB_CIRCLE_RADIUS_M = 500
+const IFB_CIRCLE_STEPS = 64
 
 const CROSS_HALF_SIZE_PX = 9
 
@@ -166,6 +181,14 @@ const CLICK_MARKER_STYLES = {
 }
 type ClickMarkerShape = keyof typeof CLICK_MARKER_STYLES
 
+const markerLine = (id: string, color: string, width: number): AddLayerObject => ({
+  id,
+  type: "line",
+  source: CLICK_MARKER_SOURCE,
+  layout: { "line-cap": "round" },
+  paint: { "line-color": color, "line-width": width, "line-opacity": QPV_CASING_OPACITY }
+})
+
 export const hasClickMarker = (map: Map) => Boolean(map.getLayer(CLICK_MARKER_LAYER))
 
 export const drawClickMarker = (
@@ -176,110 +199,68 @@ export const drawClickMarker = (
   withCircle = true
 ) => {
   const { halfSizeM, width, casingWidth } = CLICK_MARKER_STYLES[shape]
-  const sizeM = halfSizeM(map, lat)
-  const latOffset = sizeM / METERS_PER_DEGREE_LAT
-  const lngOffset = sizeM / (METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180))
-  const marker = {
-    type: "Feature" as const,
-    geometry:
-      shape === "square"
-        ? {
-            type: "Polygon" as const,
-            coordinates: [
-              [
-                [lng - lngOffset, lat - latOffset],
-                [lng + lngOffset, lat - latOffset],
-                [lng + lngOffset, lat + latOffset],
-                [lng - lngOffset, lat + latOffset],
-                [lng - lngOffset, lat - latOffset]
-              ]
+  const offset = metersToDegrees(halfSizeM(map, lat), lat)
+  const geometry: GeoJSON.Geometry =
+    shape === "square"
+      ? {
+          type: "Polygon",
+          coordinates: [
+            [
+              [lng - offset.lng, lat - offset.lat],
+              [lng + offset.lng, lat - offset.lat],
+              [lng + offset.lng, lat + offset.lat],
+              [lng - offset.lng, lat + offset.lat],
+              [lng - offset.lng, lat - offset.lat]
             ]
-          }
-        : {
-            type: "MultiLineString" as const,
-            coordinates: [
-              [
-                [lng - lngOffset, lat],
-                [lng + lngOffset, lat]
-              ],
-              [
-                [lng, lat - latOffset],
-                [lng, lat + latOffset]
-              ]
+          ]
+        }
+      : {
+          type: "MultiLineString",
+          coordinates: [
+            [
+              [lng - offset.lng, lat],
+              [lng + offset.lng, lat]
+            ],
+            [
+              [lng, lat - offset.lat],
+              [lng, lat + offset.lat]
             ]
-          },
-    properties: {}
-  }
-  const source = map.getSource(CLICK_MARKER_SOURCE) as GeoJSONSource | undefined
-  if (source) {
-    source.setData(marker)
-  } else {
-    map.addSource(CLICK_MARKER_SOURCE, { type: "geojson", data: marker })
-    map.addLayer({
-      id: CLICK_MARKER_CASING_LAYER,
-      type: "line",
-      source: CLICK_MARKER_SOURCE,
-      layout: { "line-cap": "round" },
-      paint: {
-        "line-color": QPV_BORDER_COLOR,
-        "line-width": casingWidth,
-        "line-opacity": QPV_CASING_OPACITY
-      }
-    })
-    map.addLayer({
-      id: CLICK_MARKER_LAYER,
-      type: "line",
-      source: CLICK_MARKER_SOURCE,
-      layout: { "line-cap": "round" },
-      paint: {
-        "line-color": QPV_CASING_COLOR,
-        "line-width": width,
-        "line-opacity": QPV_CASING_OPACITY
-      }
-    })
-  }
+          ]
+        }
+  setGeoJSON(map, CLICK_MARKER_SOURCE, { type: "Feature", geometry, properties: {} }, [
+    markerLine(CLICK_MARKER_CASING_LAYER, QPV_BORDER_COLOR, casingWidth),
+    markerLine(CLICK_MARKER_LAYER, QPV_CASING_COLOR, width)
+  ])
 
   if (!withCircle) return
 
-  const latRadiusDeg = IFB_CIRCLE_RADIUS_M / METERS_PER_DEGREE_LAT
-  const lngRadiusDeg =
-    IFB_CIRCLE_RADIUS_M / (METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180))
-  const steps = 64
-  const circleCoords = Array.from({ length: steps + 1 }, (_, i) => {
-    const angle = (i * 2 * Math.PI) / steps
-    return [lng + lngRadiusDeg * Math.cos(angle), lat + latRadiusDeg * Math.sin(angle)]
+  const radius = metersToDegrees(IFB_CIRCLE_RADIUS_M, lat)
+  const circleCoords = Array.from({ length: IFB_CIRCLE_STEPS + 1 }, (_, i) => {
+    const angle = (i * 2 * Math.PI) / IFB_CIRCLE_STEPS
+    return [lng + radius.lng * Math.cos(angle), lat + radius.lat * Math.sin(angle)]
   })
-  const circle = {
-    type: "Feature" as const,
-    geometry: { type: "Polygon" as const, coordinates: [circleCoords] },
-    properties: {}
-  }
-  const circleSource = map.getSource(IFB_CLICK_CIRCLE_SOURCE) as GeoJSONSource | undefined
-  if (circleSource) {
-    circleSource.setData(circle)
-  } else {
-    map.addSource(IFB_CLICK_CIRCLE_SOURCE, { type: "geojson", data: circle })
-    map.addLayer({
-      id: IFB_CLICK_CIRCLE_LAYER,
-      type: "line",
-      source: IFB_CLICK_CIRCLE_SOURCE,
-      paint: { "line-color": "#FFFFFF", "line-width": 2 }
-    })
-  }
+  setGeoJSON(
+    map,
+    IFB_CLICK_CIRCLE_SOURCE,
+    { type: "Feature", geometry: { type: "Polygon", coordinates: [circleCoords] }, properties: {} },
+    [
+      {
+        id: IFB_CLICK_CIRCLE_LAYER,
+        type: "line",
+        source: IFB_CLICK_CIRCLE_SOURCE,
+        paint: { "line-color": "#FFFFFF", "line-width": 2 }
+      }
+    ]
+  )
   console.info("cypress: IFB click square drawn")
 }
 
 export const removeClickMarker = (map: Map) => {
   if (!hasClickMarker(map)) return
-  for (const layerId of [CLICK_MARKER_CASING_LAYER, CLICK_MARKER_LAYER, IFB_CLICK_CIRCLE_LAYER]) {
-    if (map.getLayer(layerId)) {
-      map.removeLayer(layerId)
-    }
-  }
-  for (const sourceId of [CLICK_MARKER_SOURCE, IFB_CLICK_CIRCLE_SOURCE]) {
-    if (map.getSource(sourceId)) {
-      map.removeSource(sourceId)
-    }
-  }
+  removeLayersAndSources(
+    map,
+    [CLICK_MARKER_CASING_LAYER, CLICK_MARKER_LAYER, IFB_CLICK_CIRCLE_LAYER],
+    [CLICK_MARKER_SOURCE, IFB_CLICK_CIRCLE_SOURCE]
+  )
   console.info("cypress: IFB click square removed")
 }

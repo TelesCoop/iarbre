@@ -1,5 +1,6 @@
-import { Map } from "maplibre-gl"
+import { NavigationControl, type IControl, type Map } from "maplibre-gl"
 import type { Ref } from "vue"
+import { MAP_CONTROL_POSITION } from "@/utils/constants"
 
 const CROSSHAIR_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#426A45" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="12" cy="12" r="6" />
@@ -7,7 +8,7 @@ const CROSSHAIR_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="no
   <circle cx="12" cy="12" r="1.6" fill="#426A45" stroke="none" />
 </svg>`
 
-export const add3DControl = (use3D: Ref<boolean>, toggle3D: () => void) => {
+const add3DControl = (use3D: Ref<boolean>, toggle3D: () => void) => {
   const button = document.createElement("button")
   button.className = "maplibregl-ctrl-3d"
   button.title = "Activer/désactiver la vue 3D"
@@ -30,7 +31,7 @@ export const add3DControl = (use3D: Ref<boolean>, toggle3D: () => void) => {
   return container
 }
 
-export const addCenterControl = (map: Map) => {
+const addCenterControl = (map: Map) => {
   const button = document.createElement("button")
   button.className = "maplibregl-ctrl-center"
   button.title = "Centrer la carte sur Lyon Part-Dieu"
@@ -47,4 +48,46 @@ export const addCenterControl = (map: Map) => {
   container.className = "maplibregl-ctrl maplibregl-ctrl-group maplibregl-ctrl-center-container"
   container.appendChild(button)
   return container
+}
+
+/** Control whose DOM element is built on add and removed with the control. */
+const domControl = (create: (map: Map) => HTMLElement): IControl => {
+  let element: HTMLElement | undefined
+  return {
+    onAdd: (map) => (element = create(map)),
+    onRemove: () => element?.remove()
+  }
+}
+
+/** Navigation, recentre and 2D/3D controls, added once per map. */
+export const createMapControls = (use3D: Ref<boolean>, toggle3D: () => void) => {
+  const controls = [
+    domControl(() => add3DControl(use3D, toggle3D)),
+    new NavigationControl({
+      visualizePitch: true,
+      visualizeRoll: false,
+      showZoom: true,
+      showCompass: true
+    }),
+    domControl(addCenterControl)
+  ]
+  const mapsWithControls = new WeakSet<Map>()
+
+  const setupControls = (map: Map) => {
+    if (mapsWithControls.has(map)) return
+    controls.forEach((control) => map.addControl(control, MAP_CONTROL_POSITION))
+    mapsWithControls.add(map)
+  }
+
+  const removeControls = (map: Map) => {
+    if (!mapsWithControls.has(map)) return
+    try {
+      controls.forEach((control) => map.removeControl(control))
+      mapsWithControls.delete(map)
+    } catch {
+      // Control may not be added yet
+    }
+  }
+
+  return { setupControls, removeControls }
 }

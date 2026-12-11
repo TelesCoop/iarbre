@@ -27,7 +27,8 @@ import {
   HOURLY_RASTER_OPACITY,
   buildColorRamp,
   buildTileUrl,
-  type Hour
+  type Hour,
+  type HourlyRaster
 } from "@/utils/hourlyRaster"
 
 /** Display settings the main data layer and its source depend on. */
@@ -168,29 +169,26 @@ export const buildDataLayer = (
   }
 }
 
+export const hourlyRasterTileUrl = (hourlyRaster: HourlyRaster, options: DataLayerOptions) =>
+  buildTileUrl(getFullBaseApiUrl(), hourlyRaster, options.rasterHour, options.rasterYear)
+
 export const buildDataSource = (
   datatype: DataType,
   geolevel: GeoLevel,
   options: DataLayerOptions
 ): SourceSpecification => {
-  const fullBaseApiUrl = getFullBaseApiUrl()
-
   const hourlyRaster = HOURLY_RASTERS[datatype]
-  if (hourlyRaster) {
-    return {
-      type: "raster-dem",
-      encoding: "terrarium",
-      tiles: [buildTileUrl(fullBaseApiUrl, hourlyRaster, options.rasterHour, options.rasterYear)],
-      tileSize: 256,
-      minzoom: MIN_ZOOM
-    }
-  }
+  const rasterTileUrl = hourlyRaster
+    ? hourlyRasterTileUrl(hourlyRaster, options)
+    : isVegestrateHeight(datatype, options)
+      ? `${getFullBaseApiUrl()}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`
+      : null
 
-  if (isVegestrateHeight(datatype, options)) {
+  if (rasterTileUrl) {
     return {
       type: "raster-dem",
       encoding: "terrarium",
-      tiles: [`${fullBaseApiUrl}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`],
+      tiles: [rasterTileUrl],
       tileSize: 256,
       minzoom: MIN_ZOOM
     }
@@ -198,7 +196,7 @@ export const buildDataSource = (
 
   return {
     type: "vector",
-    tiles: [`${fullBaseApiUrl}/tiles/${geolevel}/${tileDataType(datatype)}/{z}/{x}/{y}.mvt`],
+    tiles: [`${getFullBaseApiUrl()}/tiles/${geolevel}/${tileDataType(datatype)}/{z}/{x}/{y}.mvt`],
     minzoom: MIN_ZOOM
   }
 }
