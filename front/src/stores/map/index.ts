@@ -1,6 +1,5 @@
-import { computed, markRaw, ref, watch } from "vue"
+import { markRaw, ref, watch } from "vue"
 import { defineStore } from "pinia"
-import { useDebounceFn } from "@vueuse/core"
 import { useMapFilters } from "@/composables/useMapFilters"
 import { Map, NavigationControl, type RasterDEMTileSource } from "maplibre-gl"
 import {
@@ -8,8 +7,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   DEFAULT_MAP_CENTER,
-  DEFAULT_MAP_STYLE,
-  MAX_SHAPE_AREA_M2
+  DEFAULT_MAP_STYLE
 } from "@/utils/constants"
 import { GeoLevel, DataType, MapStyle, SelectionMode, DataTypeToGeolevel } from "@/utils/enum"
 import { loadMapStyle } from "@/utils/mapStyleOptions"
@@ -62,12 +60,10 @@ import { PANORAMAX_PICTURES_LAYER } from "@/utils/panoramax"
 import { useContextData } from "@/composables/useContextData"
 import { getBivariateCoordinates } from "@/utils/plantability_vulnerability"
 import { addCenterControl, add3DControl } from "@/utils/mapControls"
-import { useShapeDrawing } from "@/composables/useTerraDraw"
-import { computePolygonAreaM2 } from "@/utils/geo"
-import type { ZonePolygon } from "@/stores/zone"
 import type { MapDisplayState } from "@/types/map"
 import { hasRenderedFeatureAt } from "@/utils/mapInteractions"
 import { useOverlayLayers } from "./useOverlayLayers"
+import { useShapeSelection } from "./useShapeSelection"
 import { PUBLIC_BUILDINGS_CLICKABLE_LAYERS } from "./overlays/publicBuildings"
 
 const isHeightRange = (range: unknown): range is HeightRange => {
@@ -90,15 +86,10 @@ export const useMapStore = defineStore("map", () => {
   const currentZoom = ref<number>(14)
   const currentBearing = ref<number>(0)
   const contextData = useContextData(selectedDataType)
-  const selectionMode = ref<SelectionMode>(SelectionMode.POINT)
-  const shapeEditing = ref<boolean>(false)
-  const liveArea = ref<number | null>(null)
-  const shapeDrawing = useShapeDrawing()
   const clickCoordinates = ref<{ lat: number; lng: number }>({
     lat: DEFAULT_MAP_CENTER.lat,
     lng: DEFAULT_MAP_CENTER.lng
   })
-  const isCalculating = ref<boolean>(false)
   const controlsAdded = ref<Record<string, boolean>>({})
 
   const selectedLegendCell = ref<{ plantability: number; vulnerability: number } | null>(null)
@@ -115,6 +106,19 @@ export const useMapStore = defineStore("map", () => {
   const rasterHour = ref<Hour>(DEFAULT_HOUR)
   const heightMapClickHandler = ref<((e: any) => void) | null>(null)
   const heightMapZoomHandler = ref<(() => void) | null>(null)
+
+  const {
+    initShapeDrawing,
+    cleanupShapeDrawing,
+    recalculateShapeSelection,
+    retryContextData,
+    selectionMode,
+    ...shapeSelectionApi
+  } = useShapeSelection({
+    selectedDataType,
+    contextData,
+    getMainMap: () => mapInstancesByIds.value["default"]
+  })
 
   const {
     visibleOverlayLayers,
@@ -461,11 +465,7 @@ export const useMapStore = defineStore("map", () => {
       mapInstance.fire("moveend")
     })
 
-    // If a geometry is drawn, automatically recalculate with the new data type
-    const features = shapeDrawing.getSelectedFeatures()
-    if (features.length > 0 && selectionMode.value !== SelectionMode.POINT) {
-      finishShapeSelection()
-    }
+    recalculateShapeSelection()
   }
 
   const refreshDatatype = () => {
@@ -607,22 +607,7 @@ export const useMapStore = defineStore("map", () => {
         applyFilters(mapInstancesByIds, selectedDataType, vulnerabilityMode)
       }
       addVisibleOverlayLayers(mapInstance)
-      shapeDrawing.initDraw(mapInstance)
-      shapeDrawing.onShapeFinished(() => {
-        markShapeFinished()
-        recomputeLiveArea()
-        requestScoreIfWithinLimit()
-      })
-      shapeDrawing.onShapeChanged(() => {
-        recomputeLiveArea()
-        if (shapeEditing.value) {
-          requestScoreIfWithinLimit()
-        }
-      })
-      // Idempotent registration (mirrors setupClickEventOnTile): remove any prior
-      // listener before re-adding so re-initialisation never stacks handlers.
-      mapInstance.off("click", handleEditingMapClick)
-      mapInstance.on("click", handleEditingMapClick)
+      initShapeDrawing(mapInstance)
       mapInstance.once("render", () => {
         console.info(`cypress: map data ${selectedMapStyle.value!} loaded`)
         console.info(
@@ -656,143 +641,12 @@ export const useMapStore = defineStore("map", () => {
     const mapInstance = mapInstancesByIds.value[mapId]
     if (!mapInstance) return
     try {
-      shapeDrawing.cleanup()
+      cleanupShapeDrawing()
     } finally {
       mapInstance.remove()
       delete mapInstancesByIds.value[mapId]
       delete controlsAdded.value[mapId]
     }
-  }
-
-  const changeSelectionMode = (mode: SelectionMode) => {
-    selectionMode.value = mode
-
-    contextData.removeData()
-
-    shapeDrawing.setMode(mode)
-
-    if (mode === SelectionMode.POINT) {
-      shapeDrawing.stopDrawing()
-    }
-  }
-
-  const MIN_LOADING_DURATION_MS = 500
-
-  const performCalculation = async () => {
-    isCalculating.value = true
-    contextData.error.value = false
-    const loadingStartTime = Date.now()
-
-    try {
-      const scores = await shapeDrawing.getScoresInShape(selectedDataType.value!)
-
-      if (scores) {
-        contextData.data.value = scores
-      }
-    } catch (e) {
-      console.error("Error retrieving scores in shape:", e)
-      contextData.data.value = null
-      contextData.error.value = true
-    } finally {
-      const loadingDuration = Date.now() - loadingStartTime
-      if (loadingDuration < MIN_LOADING_DURATION_MS) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, MIN_LOADING_DURATION_MS - loadingDuration)
-        )
-      }
-      isCalculating.value = false
-    }
-  }
-
-  const finishShapeSelection = useDebounceFn(performCalculation, 500, { maxWait: 1000 })
-
-  const isShapeMode = computed(() => selectionMode.value !== SelectionMode.POINT)
-
-  const hasShapeContextData = computed(
-    () =>
-      isShapeMode.value &&
-      !isCalculating.value &&
-      !contextData.error.value &&
-      contextData.data.value != null
-  )
-
-  const getDrawnPolygon = (): ZonePolygon | null => {
-    const ring = shapeDrawing.getCurrentShapeCoordinates()
-    if (!ring || ring.length < 3) return null
-    return { type: "Polygon", coordinates: [ring as [number, number][]] }
-  }
-
-  const retryContextData = () => {
-    if (isShapeMode.value) {
-      performCalculation()
-    } else {
-      contextData.retry()
-    }
-  }
-
-  const drawingState = computed<"point" | "drawing" | "editing">(() => {
-    if (selectionMode.value === SelectionMode.POINT) return "point"
-    return shapeEditing.value ? "editing" : "drawing"
-  })
-
-  const recomputeLiveArea = () => {
-    const ring = shapeDrawing.getCurrentShapeCoordinates()
-    liveArea.value = ring ? computePolygonAreaM2(ring) : null
-  }
-
-  const isAreaTooLarge = computed(
-    () => liveArea.value !== null && liveArea.value > MAX_SHAPE_AREA_M2
-  )
-
-  const requestScoreIfWithinLimit = () => {
-    if (isAreaTooLarge.value) {
-      contextData.removeData()
-    } else {
-      finishShapeSelection()
-    }
-  }
-
-  const resetToDrawingState = (mode: SelectionMode) => {
-    shapeEditing.value = false
-    liveArea.value = null
-    changeSelectionMode(mode)
-  }
-
-  const enterShapeMode = (mode: SelectionMode) => resetToDrawingState(mode)
-
-  const startNewShape = (mode: SelectionMode) => resetToDrawingState(mode)
-
-  const markShapeFinished = () => {
-    shapeEditing.value = true
-  }
-
-  const REDRAW_MARGIN_PX = 24
-
-  const handleEditingMapClick = (e: { point: { x: number; y: number } }) => {
-    if (drawingState.value !== "editing") return
-    const map = mapInstancesByIds.value["default"]
-    const ring = shapeDrawing.getCurrentShapeCoordinates()
-    if (!map || !ring) return
-
-    if (hasRenderedFeatureAt(map, [e.point.x, e.point.y], [PANORAMAX_PICTURES_LAYER])) return
-
-    const screen = ring.map((coord) => map.project(coord as [number, number]))
-    const xs = screen.map((p) => p.x)
-    const ys = screen.map((p) => p.y)
-    const outside =
-      e.point.x < Math.min(...xs) - REDRAW_MARGIN_PX ||
-      e.point.x > Math.max(...xs) + REDRAW_MARGIN_PX ||
-      e.point.y < Math.min(...ys) - REDRAW_MARGIN_PX ||
-      e.point.y > Math.max(...ys) + REDRAW_MARGIN_PX
-
-    if (outside) startNewShape(selectionMode.value)
-  }
-
-  const exitShapeMode = () => {
-    shapeEditing.value = false
-    liveArea.value = null
-    shapeDrawing.clearDrawing()
-    changeSelectionMode(SelectionMode.POINT)
   }
 
   const reapplySelectionHighlight = () => {
@@ -842,33 +696,7 @@ export const useMapStore = defineStore("map", () => {
     clickCoordinates,
     selectedLegendCell,
     selectionMode,
-    isShapeMode,
-    hasShapeContextData,
-    getDrawnPolygon,
-    shapeEditing,
-    liveArea,
-    isAreaTooLarge,
-    drawingState,
-    enterShapeMode,
-    startNewShape,
-    markShapeFinished,
-    handleEditingMapClick,
-    exitShapeMode,
-    changeSelectionMode,
-    finishShapeSelection,
-    isCalculating,
-    shapeDrawing: {
-      isDrawing: shapeDrawing.isDrawing,
-      drawingPoints: shapeDrawing.drawingPoints,
-      currentMode: shapeDrawing.currentMode,
-      setMode: shapeDrawing.setMode,
-      clearDrawing: shapeDrawing.clearDrawing,
-      getSelectedFeatures: shapeDrawing.getSelectedFeatures,
-      onShapeFinished: shapeDrawing.onShapeFinished,
-      onShapeChanged: shapeDrawing.onShapeChanged,
-      getCurrentShapeCoordinates: shapeDrawing.getCurrentShapeCoordinates,
-      finishCurrentPolygon: shapeDrawing.finishCurrentPolygon
-    },
+    ...shapeSelectionApi,
     contextData: {
       data: contextData.data,
       error: contextData.error,
