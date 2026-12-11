@@ -192,6 +192,9 @@ jobs:
         if: steps.cache-node.outputs.cache-hit != 'true'
         run: npm ci && npx allow-scripts
         working-directory: ./front
+      - name: Run vitest unit tests
+        run: npx vitest run
+        working-directory: ./front
       - name: Install Cypress binary
         run: npx cypress install
         working-directory: ./front

@@ -7,7 +7,6 @@
     "dev": "node scripts/sync-tarteaucitron.mjs && vite",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview --port 4173",
-    "test": "vitest tests",
     "test:unit": "vitest",
     "test:cypress": "CYPRESS_COVERAGE=true NODE_ENV=test start-server-and-test 'vite dev --port 4173' http://localhost:4173 'cypress run'",
     "test:prod": "cypress run --config-file cypress.prod.config.ts",

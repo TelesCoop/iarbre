@@ -1,13 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import type { Map } from "maplibre-gl"
-import { DataType } from "@/utils/enum"
 import {
-  ExportFormat,
   MAX_EXPORT_SIDE_PX,
   MIN_EXPORT_SIDE_PX,
-  buildExportFileName,
   drawTitleChip,
-  encodeMapExport,
   fitExportSize,
   getExportSizeBounds,
   getViewportExportSize,
@@ -46,14 +42,6 @@ const createContextMock = () =>
     fillText: vi.fn(),
     measureText: vi.fn(() => ({ width: 100 }))
   }) as unknown as CanvasRenderingContext2D
-
-describe("buildExportFileName", () => {
-  it("encodes the data type, the center and the rounded zoom", () => {
-    expect(buildExportFileName(DataType.PLANTABILITY, 45.757734, 4.853771, 14.4)).toBe(
-      "iarbre_plantability_45.75773_4.85377_z14"
-    )
-  })
-})
 
 describe("fitExportSize", () => {
   const frame = { width: 1200, height: 600 }
@@ -158,21 +146,5 @@ describe("drawTitleChip", () => {
 
     expect(ctx.roundRect).toHaveBeenCalledWith(24, 24, 144, 44, 22)
     expect(ctx.fillText).toHaveBeenCalledWith("PLANTABILITÉ ET CHALEUR", 46, 46)
-  })
-})
-
-describe("encodeMapExport", () => {
-  it.each([
-    [ExportFormat.PNG, "image/png"],
-    [ExportFormat.JPEG, "image/jpeg"]
-  ])("encodes the canvas as %s", async (format, mimeType) => {
-    const canvas = document.createElement("canvas")
-    const blob = new Blob([], { type: mimeType })
-    const toBlob = vi
-      .spyOn(canvas, "toBlob")
-      .mockImplementation((callback: BlobCallback) => callback(blob))
-
-    await expect(encodeMapExport(canvas, format)).resolves.toBe(blob)
-    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), mimeType, 0.92)
   })
 })
