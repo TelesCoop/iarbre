@@ -1,16 +1,8 @@
-import { computed, markRaw, ref, watch, type Ref } from "vue"
+import { computed, markRaw, ref, watch } from "vue"
 import { defineStore } from "pinia"
 import { useDebounceFn } from "@vueuse/core"
 import { useMapFilters } from "@/composables/useMapFilters"
-import {
-  Map,
-  NavigationControl,
-  type DataDrivenPropertyValueSpecification,
-  type ExpressionSpecification,
-  type FilterSpecification,
-  type PointLike,
-  type RasterDEMTileSource
-} from "maplibre-gl"
+import { Map, NavigationControl, type RasterDEMTileSource } from "maplibre-gl"
 import {
   MAP_CONTROL_POSITION,
   MAX_ZOOM,
@@ -19,26 +11,9 @@ import {
   DEFAULT_MAP_STYLE,
   MAX_SHAPE_AREA_M2
 } from "@/utils/constants"
-import {
-  GeoLevel,
-  DataType,
-  MapStyle,
-  OverlayLayer,
-  ALL_PUBLIC_BUILDING_CATEGORIES,
-  PublicBuildingCategory,
-  ALL_NETWORKS,
-  Network,
-  SelectionMode,
-  DataTypeToGeolevel
-} from "@/utils/enum"
+import { GeoLevel, DataType, MapStyle, SelectionMode, DataTypeToGeolevel } from "@/utils/enum"
 import { loadMapStyle } from "@/utils/mapStyleOptions"
 import { getFullBaseApiUrl } from "@/api"
-import { getQPVData } from "@/services/qpvService"
-import {
-  getPublicBuildingsData,
-  type PublicBuildingProperties
-} from "@/services/publicBuildingService"
-import { getCityBoundaries } from "@/services/boundaryService"
 import { getVegetationHeightAtPoint } from "@/services/vegetationService"
 import { VulnerabilityMode as VulnerabilityModeType } from "@/utils/vulnerability"
 import { PLANTABILITY_DETAIL_ZOOM, getScoreDistribution } from "@/utils/plantability"
@@ -83,58 +58,7 @@ import {
   getExtrusionHeightExpression,
   type DataLayerOptions
 } from "@/utils/mapDataLayer"
-import {
-  QPV_CASING_COLOR,
-  QPV_CASING_WIDTH,
-  QPV_CASING_OPACITY,
-  QPV_BORDER_COLOR,
-  QPV_BORDER_WIDTH,
-  QPV_BORDER_OPACITY,
-  CITY_BORDER_COLOR,
-  CITY_BORDER_WIDTH,
-  CITY_BORDER_OPACITY,
-  CADASTRE_COLOR,
-  CADASTRE_BORDER_WIDTH,
-  CADASTRE_BORDER_OPACITY,
-  CADASTRE_SELECTED_BORDER_WIDTH,
-  CADASTRE_SELECTED_BORDER_OPACITY,
-  CADASTRE_SELECTED_FILL_OPACITY,
-  CADASTRE_DEFAULT_FILL_OPACITY,
-  CITY_CASING_COLOR,
-  CITY_CASING_WIDTH,
-  CITY_CASING_OPACITY,
-  PANORAMAX_SEQUENCE_COLOR,
-  PANORAMAX_SEQUENCE_OPACITY,
-  PANORAMAX_PICTURE_360_COLOR,
-  PANORAMAX_PICTURE_FLAT_COLOR,
-  PANORAMAX_PICTURE_STROKE_COLOR,
-  PANORAMAX_PICTURE_STROKE_WIDTH,
-  PANORAMAX_PICTURE_OPACITY,
-  PANORAMAX_SELECTED_PICTURE_COLOR,
-  PANORAMAX_SELECTED_PICTURE_STROKE_WIDTH,
-  PUBLIC_BUILDING_COLORS,
-  PUBLIC_BUILDING_FILL_OPACITY,
-  PUBLIC_BUILDING_BORDER_WIDTH,
-  PUBLIC_BUILDING_SELECTED_BORDER_WIDTH,
-  PUBLIC_BUILDING_CIRCLE_RADIUS,
-  PUBLIC_BUILDING_SELECTED_CIRCLE_RADIUS,
-  PUBLIC_BUILDING_CIRCLE_STROKE_COLOR,
-  PUBLIC_BUILDING_CIRCLE_STROKE_WIDTH,
-  NETWORK_COLORS,
-  NETWORK_FILL_OPACITY,
-  NETWORKS_MIN_ZOOM
-} from "@/utils/mapLayers"
-import { getPicture, type PanoramaxPicture } from "maplibre-gl-panoramax"
-import {
-  PANORAMAX_API,
-  PANORAMAX_SOURCE_ID,
-  PANORAMAX_SEQUENCES_LAYER,
-  PANORAMAX_PICTURES_LAYER,
-  PANORAMAX_SOURCE_MAX_ZOOM,
-  PANORAMAX_SEQUENCES_MIN_ZOOM,
-  PANORAMAX_PICTURES_MIN_ZOOM,
-  PANORAMAX_ACTIVATION_ZOOM
-} from "@/utils/panoramax"
+import { PANORAMAX_PICTURES_LAYER } from "@/utils/panoramax"
 import { useContextData } from "@/composables/useContextData"
 import { getBivariateCoordinates } from "@/utils/plantability_vulnerability"
 import { addCenterControl, add3DControl } from "@/utils/mapControls"
@@ -142,6 +66,9 @@ import { useShapeDrawing } from "@/composables/useTerraDraw"
 import { computePolygonAreaM2 } from "@/utils/geo"
 import type { ZonePolygon } from "@/stores/zone"
 import type { MapDisplayState } from "@/types/map"
+import { hasRenderedFeatureAt } from "@/utils/mapInteractions"
+import { useOverlayLayers } from "./useOverlayLayers"
+import { PUBLIC_BUILDINGS_CLICKABLE_LAYERS } from "./overlays/publicBuildings"
 
 const isHeightRange = (range: unknown): range is HeightRange => {
   if (typeof range !== "object" || range === null) return false
@@ -163,24 +90,6 @@ export const useMapStore = defineStore("map", () => {
   const currentZoom = ref<number>(14)
   const currentBearing = ref<number>(0)
   const contextData = useContextData(selectedDataType)
-  const showQPVLayer = ref<boolean>(false)
-  const showBoundaryLayer = ref<boolean>(false)
-  const showCadastreLayer = ref<boolean>(false)
-  const selectedCadastreParcel = ref<{
-    parcelId: string
-    section: string
-    numero: string
-    surface: number | null
-  } | null>(null)
-  const showPanoramaxLayer = ref<boolean>(false)
-  const selectedPanoramaxPicture = ref<PanoramaxPicture | null>(null)
-  const showPublicBuildingsLayer = ref<boolean>(false)
-  const selectedPublicBuildingCategories = ref<PublicBuildingCategory[]>(
-    ALL_PUBLIC_BUILDING_CATEGORIES
-  )
-  const selectedPublicBuilding = ref<(PublicBuildingProperties & { id: number }) | null>(null)
-  const showNetworksLayer = ref<boolean>(false)
-  const selectedNetworks = ref<Network[]>(ALL_NETWORKS)
   const selectionMode = ref<SelectionMode>(SelectionMode.POINT)
   const shapeEditing = ref<boolean>(false)
   const liveArea = ref<number | null>(null)
@@ -206,6 +115,18 @@ export const useMapStore = defineStore("map", () => {
   const rasterHour = ref<Hour>(DEFAULT_HOUR)
   const heightMapClickHandler = ref<((e: any) => void) | null>(null)
   const heightMapZoomHandler = ref<(() => void) | null>(null)
+
+  const {
+    visibleOverlayLayers,
+    addVisibleOverlayLayers,
+    removeOverlayLayers,
+    restoreOverlays,
+    zoomInAtLeastTo,
+    ...overlayLayersApi
+  } = useOverlayLayers({
+    mapInstances: () => Object.values(mapInstancesByIds.value),
+    selectionMode
+  })
 
   const {
     clearAllFilters,
@@ -367,11 +288,6 @@ export const useMapStore = defineStore("map", () => {
     } else {
       contextData.setData(featureId)
     }
-  }
-
-  const hasRenderedFeatureAt = (map: Map, point: PointLike, layerIds: string[]) => {
-    const layers = layerIds.filter((layerId) => map.getLayer(layerId))
-    return layers.length > 0 && map.queryRenderedFeatures(point, { layers }).length > 0
   }
 
   const setupClickEventOnTile = (map: Map, datatype: DataType, geolevel: GeoLevel) => {
@@ -657,846 +573,16 @@ export const useMapStore = defineStore("map", () => {
     )
   }
 
-  const toggleOverlayLayer = async (layer: OverlayLayer) => {
-    const { isVisible, add, remove } = overlayLayerHandlers[layer]
-    isVisible.value = !isVisible.value
-
-    for (const mapInstance of Object.values(mapInstancesByIds.value)) {
-      if (isVisible.value) {
-        await add(mapInstance)
-      } else {
-        remove(mapInstance)
-      }
-    }
-  }
-
-  /** Fetch and add a GeoJSON source unless it exists, giving up if the layer was hidden meanwhile. */
-  const ensureGeoJSONSource = async (
-    mapInstance: Map,
-    sourceId: string,
-    fetchData: () => Promise<GeoJSON.GeoJSON | null>,
-    isVisible: Ref<boolean>
-  ): Promise<boolean> => {
-    if (mapInstance.getSource(sourceId)) return true
-    const data = await fetchData()
-    if (!data || !isVisible.value) return false
-    if (!mapInstance.getSource(sourceId)) {
-      mapInstance.addSource(sourceId, { type: "geojson", data })
-    }
-    return true
-  }
-
-  // TODO: display loading during the async execution
-  const addQPVLayer = async (mapInstance: Map) => {
-    if (!(await ensureGeoJSONSource(mapInstance, "qpv-source", getQPVData, showQPVLayer))) return
-
-    if (!mapInstance.getLayer("qpv-border")) {
-      const beforeId = getTerraDrawBeforeId(mapInstance)
-
-      // White casing drawn first so the coloured line stays legible on any basemap
-      mapInstance.addLayer(
-        {
-          id: "qpv-border-casing",
-          type: "line",
-          source: "qpv-source",
-          paint: {
-            "line-color": QPV_CASING_COLOR,
-            "line-width": QPV_CASING_WIDTH,
-            "line-opacity": QPV_CASING_OPACITY
-          }
-        },
-        beforeId
-      )
-
-      // Main QPV border drawn on top of the casing
-      mapInstance.addLayer(
-        {
-          id: "qpv-border",
-          type: "line",
-          source: "qpv-source",
-          paint: {
-            "line-color": QPV_BORDER_COLOR,
-            "line-width": QPV_BORDER_WIDTH,
-            "line-opacity": QPV_BORDER_OPACITY
-          }
-        },
-        beforeId
-      )
-    }
-    mapInstance.once("render", () => {
-      console.info(`cypress: QPV data loaded`)
-    })
-  }
-
-  const removeQPVLayer = (mapInstance: Map) => {
-    if (mapInstance.getLayer("qpv-border")) {
-      mapInstance.removeLayer("qpv-border")
-    }
-    if (mapInstance.getLayer("qpv-border-casing")) {
-      mapInstance.removeLayer("qpv-border-casing")
-      mapInstance.once("render", () => {
-        console.info(`cypress: QPV data removed`)
-      })
-    }
-    if (mapInstance.getSource("qpv-source")) {
-      mapInstance.removeSource("qpv-source")
-    }
-  }
-
-  const toggleQPVLayer = () => toggleOverlayLayer(OverlayLayer.QPV)
-
-  const addBoundaryLayers = async (mapInstance: Map) => {
-    const sourceId = "city-boundary-source"
-    if (!(await ensureGeoJSONSource(mapInstance, sourceId, getCityBoundaries, showBoundaryLayer)))
-      return
-
-    const beforeId = getTerraDrawBeforeId(mapInstance)
-
-    if (!mapInstance.getLayer("city-boundary")) {
-      // White casing drawn first so the coloured line stays legible on any basemap
-      mapInstance.addLayer(
-        {
-          id: "city-boundary-border-casing",
-          type: "line",
-          source: "city-boundary-source",
-          paint: {
-            "line-color": CITY_CASING_COLOR,
-            "line-width": CITY_CASING_WIDTH,
-            "line-opacity": CITY_CASING_OPACITY
-          }
-        },
-        beforeId
-      )
-      mapInstance.addLayer(
-        {
-          id: "city-boundary",
-          type: "line",
-          source: "city-boundary-source",
-          paint: {
-            "line-color": CITY_BORDER_COLOR,
-            "line-width": CITY_BORDER_WIDTH,
-            "line-opacity": CITY_BORDER_OPACITY
-          }
-        },
-        beforeId
-      )
-    }
-  }
-
-  const removeBoundaryLayers = (mapInstance: Map) => {
-    if (mapInstance.getLayer("city-boundary")) {
-      mapInstance.removeLayer("city-boundary")
-    }
-    if (mapInstance.getLayer("city-boundary-border-casing")) {
-      mapInstance.removeLayer("city-boundary-border-casing")
-    }
-    if (mapInstance.getSource("city-boundary-source")) {
-      mapInstance.removeSource("city-boundary-source")
-    }
-  }
-
-  const toggleBoundaryLayer = () => toggleOverlayLayer(OverlayLayer.BOUNDARY)
-
-  type LayerInteractions = Record<string, (e: any) => void>
-
-  const layerInteractions = ref<Record<string, LayerInteractions>>({})
-
-  const interactionKey = (mapInstance: Map, layerId: string) =>
-    `${getMapId(mapInstance)}:${layerId}`
-
-  const unregisterLayerInteractions = (mapInstance: Map, layerId: string) => {
-    const key = interactionKey(mapInstance, layerId)
-    const handlers = layerInteractions.value[key]
-    if (!handlers) return
-
-    for (const [eventType, handler] of Object.entries(handlers)) {
-      mapInstance.off(eventType as any, layerId, handler)
-    }
-    delete layerInteractions.value[key]
-  }
-
-  const registerLayerInteractions = (
-    mapInstance: Map,
-    layerId: string,
-    handlers: LayerInteractions
-  ) => {
-    unregisterLayerInteractions(mapInstance, layerId)
-
-    for (const [eventType, handler] of Object.entries(handlers)) {
-      mapInstance.on(eventType as any, layerId, handler)
-    }
-    layerInteractions.value[interactionKey(mapInstance, layerId)] = handlers
-  }
-
-  const addCadastreLayer = (mapInstance: Map) => {
-    const fullBaseApiUrl = getFullBaseApiUrl()
-
-    if (!mapInstance.getSource("cadastre-source")) {
-      mapInstance.addSource("cadastre-source", {
-        type: "vector",
-        tiles: [`${fullBaseApiUrl}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
-        minzoom: MIN_ZOOM,
-        maxzoom: MAX_ZOOM - 1
-      })
-    }
-
-    const beforeId = getTerraDrawBeforeId(mapInstance)
-
-    if (!mapInstance.getLayer("cadastre-fill")) {
-      mapInstance.addLayer(
-        {
-          id: "cadastre-fill",
-          type: "fill",
-          source: "cadastre-source",
-          "source-layer": "cadastre--cadastre",
-          paint: {
-            "fill-color": CADASTRE_COLOR,
-            "fill-opacity": 0.0
-          }
-        },
-        beforeId
-      )
-    }
-
-    if (!mapInstance.getLayer("cadastre-border")) {
-      mapInstance.addLayer(
-        {
-          id: "cadastre-border",
-          type: "line",
-          source: "cadastre-source",
-          "source-layer": "cadastre--cadastre",
-          paint: {
-            "line-color": CADASTRE_COLOR,
-            "line-width": CADASTRE_BORDER_WIDTH,
-            "line-opacity": CADASTRE_BORDER_OPACITY
-          }
-        },
-        beforeId
-      )
-    }
-
-    const clickHandler = (e: any) => {
-      if (!e.features || e.features.length === 0) return
-      if (hasRenderedFeatureAt(mapInstance, e.point, PUBLIC_BUILDINGS_CLICKABLE_LAYERS)) return
-      clearPublicBuildingSelection()
-
-      const featureProps = e.features[0].properties
-      const parcelId = featureProps.parcel_id
-
-      selectedCadastreParcel.value = {
-        parcelId: parcelId ?? "",
-        section: featureProps.section ?? "",
-        numero: featureProps.numero ?? "",
-        surface: featureProps.surface ?? null
-      }
-
-      mapInstance.setPaintProperty("cadastre-fill", "fill-opacity", [
-        "match",
-        ["get", "parcel_id"],
-        parcelId,
-        CADASTRE_SELECTED_FILL_OPACITY,
-        CADASTRE_DEFAULT_FILL_OPACITY
-      ])
-      mapInstance.setPaintProperty("cadastre-border", "line-width", [
-        "match",
-        ["get", "parcel_id"],
-        parcelId,
-        CADASTRE_SELECTED_BORDER_WIDTH,
-        CADASTRE_BORDER_WIDTH
-      ])
-      mapInstance.setPaintProperty("cadastre-border", "line-opacity", [
-        "match",
-        ["get", "parcel_id"],
-        parcelId,
-        CADASTRE_SELECTED_BORDER_OPACITY,
-        CADASTRE_BORDER_OPACITY
-      ])
-    }
-
-    const mouseEnterHandler = () => {
-      mapInstance.getCanvas().style.cursor = "pointer"
-    }
-    const mouseLeaveHandler = () => {
-      mapInstance.getCanvas().style.cursor = ""
-    }
-
-    registerLayerInteractions(mapInstance, "cadastre-fill", {
-      click: clickHandler,
-      mouseenter: mouseEnterHandler,
-      mouseleave: mouseLeaveHandler
-    })
-
-    mapInstance.once("render", () => {
-      console.info("cypress: cadastre data loaded")
-    })
-  }
-
-  const clearCadastreSelection = () => {
-    if (!selectedCadastreParcel.value) return
-    selectedCadastreParcel.value = null
-
-    for (const mapId of Object.keys(mapInstancesByIds.value)) {
-      const mapInstance = mapInstancesByIds.value[mapId]
-      if (!mapInstance.getLayer("cadastre-fill")) continue
-      mapInstance.setPaintProperty("cadastre-fill", "fill-opacity", CADASTRE_DEFAULT_FILL_OPACITY)
-      mapInstance.setPaintProperty("cadastre-border", "line-width", CADASTRE_BORDER_WIDTH)
-      mapInstance.setPaintProperty("cadastre-border", "line-opacity", CADASTRE_BORDER_OPACITY)
-    }
-  }
-
-  const removeCadastreLayer = (mapInstance: Map) => {
-    selectedCadastreParcel.value = null
-
-    unregisterLayerInteractions(mapInstance, "cadastre-fill")
-
-    if (mapInstance.getLayer("cadastre-fill")) {
-      mapInstance.removeLayer("cadastre-fill")
-    }
-    if (mapInstance.getLayer("cadastre-border")) {
-      mapInstance.removeLayer("cadastre-border")
-    }
-    if (mapInstance.getSource("cadastre-source")) {
-      mapInstance.removeSource("cadastre-source")
-    }
-
-    mapInstance.once("render", () => {
-      console.info("cypress: cadastre data removed")
-    })
-  }
-
-  const toggleCadastreLayer = () => toggleOverlayLayer(OverlayLayer.CADASTRE)
-
-  const PUBLIC_BUILDINGS_SOURCE = "public-buildings-source"
-  const PUBLIC_BUILDINGS_FILL_LAYER = "public-buildings-fill"
-  const PUBLIC_BUILDINGS_BORDER_LAYER = "public-buildings-border"
-  const PUBLIC_BUILDINGS_POINT_LAYER = "public-buildings-point"
-  const PUBLIC_BUILDINGS_CLICKABLE_LAYERS = [
-    PUBLIC_BUILDINGS_FILL_LAYER,
-    PUBLIC_BUILDINGS_POINT_LAYER
-  ]
-
-  const publicBuildingColor = [
-    "match",
-    ["get", "category"],
-    ...Object.entries(PUBLIC_BUILDING_COLORS).flat(),
-    PUBLIC_BUILDING_COLORS[PublicBuildingCategory.ADMINISTRATIF]
-  ] as unknown as ExpressionSpecification
-
-  const applyPublicBuildingFilters = (mapInstance: Map) => {
-    if (!mapInstance.getLayer(PUBLIC_BUILDINGS_FILL_LAYER)) return
-    const filter = (geometryTypes: string[]): FilterSpecification => [
-      "all",
-      ["in", ["geometry-type"], ["literal", geometryTypes]],
-      ["in", ["get", "category"], ["literal", selectedPublicBuildingCategories.value]]
-    ]
-    mapInstance.setFilter(PUBLIC_BUILDINGS_FILL_LAYER, filter(["Polygon", "MultiPolygon"]))
-    mapInstance.setFilter(PUBLIC_BUILDINGS_BORDER_LAYER, filter(["Polygon", "MultiPolygon"]))
-    mapInstance.setFilter(PUBLIC_BUILDINGS_POINT_LAYER, filter(["Point"]))
-  }
-
-  const highlightPublicBuilding = (mapInstance: Map, featureId: number | null) => {
-    if (!mapInstance.getLayer(PUBLIC_BUILDINGS_BORDER_LAYER)) return
-    const isSelected: ExpressionSpecification = ["==", ["id"], featureId ?? -1]
-    mapInstance.setPaintProperty(PUBLIC_BUILDINGS_BORDER_LAYER, "line-width", [
-      "case",
-      isSelected,
-      PUBLIC_BUILDING_SELECTED_BORDER_WIDTH,
-      PUBLIC_BUILDING_BORDER_WIDTH
-    ])
-    mapInstance.setPaintProperty(PUBLIC_BUILDINGS_POINT_LAYER, "circle-radius", [
-      "case",
-      isSelected,
-      PUBLIC_BUILDING_SELECTED_CIRCLE_RADIUS,
-      PUBLIC_BUILDING_CIRCLE_RADIUS
-    ])
-  }
-
-  let publicBuildingsRequest: ReturnType<typeof getPublicBuildingsData> | null = null
-  const fetchPublicBuildings = async () => {
-    publicBuildingsRequest ??= getPublicBuildingsData()
-    const data = await publicBuildingsRequest
-    if (!data) publicBuildingsRequest = null
-    return data
-  }
-
-  watch(
-    () => selectedPublicBuilding.value?.id ?? null,
-    (featureId) => {
-      for (const mapInstance of Object.values(mapInstancesByIds.value)) {
-        highlightPublicBuilding(mapInstance, featureId)
-      }
-    }
-  )
-
-  const addPublicBuildingsLayer = async (mapInstance: Map) => {
-    const sourceId = PUBLIC_BUILDINGS_SOURCE
-    const isVisible = showPublicBuildingsLayer
-    if (!(await ensureGeoJSONSource(mapInstance, sourceId, fetchPublicBuildings, isVisible))) return
-
-    if (!mapInstance.getLayer(PUBLIC_BUILDINGS_FILL_LAYER)) {
-      const beforeId = getTerraDrawBeforeId(mapInstance)
-
-      mapInstance.addLayer(
-        {
-          id: PUBLIC_BUILDINGS_FILL_LAYER,
-          type: "fill",
-          source: PUBLIC_BUILDINGS_SOURCE,
-          paint: {
-            "fill-color": publicBuildingColor,
-            "fill-opacity": PUBLIC_BUILDING_FILL_OPACITY
-          }
-        },
-        beforeId
-      )
-      mapInstance.addLayer(
-        {
-          id: PUBLIC_BUILDINGS_BORDER_LAYER,
-          type: "line",
-          source: PUBLIC_BUILDINGS_SOURCE,
-          paint: {
-            "line-color": publicBuildingColor,
-            "line-width": PUBLIC_BUILDING_BORDER_WIDTH
-          }
-        },
-        beforeId
-      )
-      mapInstance.addLayer(
-        {
-          id: PUBLIC_BUILDINGS_POINT_LAYER,
-          type: "circle",
-          source: PUBLIC_BUILDINGS_SOURCE,
-          paint: {
-            "circle-color": publicBuildingColor,
-            "circle-radius": PUBLIC_BUILDING_CIRCLE_RADIUS,
-            "circle-stroke-color": PUBLIC_BUILDING_CIRCLE_STROKE_COLOR,
-            "circle-stroke-width": PUBLIC_BUILDING_CIRCLE_STROKE_WIDTH
-          }
-        },
-        beforeId
-      )
-    }
-
-    applyPublicBuildingFilters(mapInstance)
-    highlightPublicBuilding(mapInstance, selectedPublicBuilding.value?.id ?? null)
-
-    const clickHandler = (e: any) => {
-      if (selectionMode.value !== SelectionMode.POINT) return
-      const feature = e.features?.[0]
-      if (!feature) return
-      clearCadastreSelection()
-      selectedPublicBuilding.value = { id: feature.id as number, ...feature.properties }
-    }
-    const mouseEnterHandler = () => {
-      mapInstance.getCanvas().style.cursor = "pointer"
-    }
-    const mouseLeaveHandler = () => {
-      mapInstance.getCanvas().style.cursor = ""
-    }
-    for (const layerId of PUBLIC_BUILDINGS_CLICKABLE_LAYERS) {
-      registerLayerInteractions(mapInstance, layerId, {
-        click: clickHandler,
-        mouseenter: mouseEnterHandler,
-        mouseleave: mouseLeaveHandler
-      })
-    }
-
-    mapInstance.once("render", () => {
-      console.info("cypress: public buildings data loaded")
-    })
-  }
-
-  const clearPublicBuildingSelection = () => {
-    selectedPublicBuilding.value = null
-  }
-
-  const removePublicBuildingsLayer = (mapInstance: Map) => {
-    for (const layerId of [
-      PUBLIC_BUILDINGS_POINT_LAYER,
-      PUBLIC_BUILDINGS_BORDER_LAYER,
-      PUBLIC_BUILDINGS_FILL_LAYER
-    ]) {
-      unregisterLayerInteractions(mapInstance, layerId)
-      if (mapInstance.getLayer(layerId)) {
-        mapInstance.removeLayer(layerId)
-      }
-    }
-    if (mapInstance.getSource(PUBLIC_BUILDINGS_SOURCE)) {
-      mapInstance.removeSource(PUBLIC_BUILDINGS_SOURCE)
-    }
-
-    mapInstance.once("render", () => {
-      console.info("cypress: public buildings data removed")
-    })
-  }
-
-  const togglePublicBuildingsLayer = () => {
-    if (showPublicBuildingsLayer.value) clearPublicBuildingSelection()
-    return toggleOverlayLayer(OverlayLayer.PUBLIC_BUILDINGS)
-  }
-
-  const toggleValue = <T>(values: T[], value: T): T[] =>
-    values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
-
-  const togglePublicBuildingCategory = (category: PublicBuildingCategory) => {
-    selectedPublicBuildingCategories.value = toggleValue(
-      selectedPublicBuildingCategories.value,
-      category
-    )
-
-    if (
-      selectedPublicBuilding.value &&
-      !selectedPublicBuildingCategories.value.includes(selectedPublicBuilding.value.category)
-    ) {
-      clearPublicBuildingSelection()
-    }
-
-    Object.values(mapInstancesByIds.value).forEach(applyPublicBuildingFilters)
-  }
-
-  const NETWORKS_SOURCE = "networks-source"
-  const NETWORKS_FILL_LAYER = "networks-fill"
-
-  const applyNetworkFilter = (mapInstance: Map) => {
-    if (!mapInstance.getLayer(NETWORKS_FILL_LAYER)) return
-    mapInstance.setFilter(NETWORKS_FILL_LAYER, [
-      "in",
-      ["get", "network"],
-      ["literal", selectedNetworks.value]
-    ])
-  }
-
-  const addNetworksLayer = (mapInstance: Map) => {
-    if (!mapInstance.getSource(NETWORKS_SOURCE)) {
-      mapInstance.addSource(NETWORKS_SOURCE, {
-        type: "vector",
-        tiles: [`${getFullBaseApiUrl()}/tiles/networks/{z}/{x}/{y}.mvt`],
-        minzoom: NETWORKS_MIN_ZOOM,
-        maxzoom: MAX_ZOOM - 1
-      })
-    }
-
-    if (!mapInstance.getLayer(NETWORKS_FILL_LAYER)) {
-      mapInstance.addLayer(
-        {
-          id: NETWORKS_FILL_LAYER,
-          type: "fill",
-          source: NETWORKS_SOURCE,
-          "source-layer": "networks--networks",
-          minzoom: NETWORKS_MIN_ZOOM,
-          paint: {
-            "fill-color": [
-              "match",
-              ["get", "network"],
-              ...Object.entries(NETWORK_COLORS).flat(),
-              NETWORK_COLORS[Network.GAZ]
-            ] as unknown as ExpressionSpecification,
-            "fill-opacity": NETWORK_FILL_OPACITY
-          }
-        },
-        getTerraDrawBeforeId(mapInstance)
-      )
-    }
-
-    applyNetworkFilter(mapInstance)
-
-    mapInstance.once("render", () => {
-      console.info("cypress: networks data loaded")
-    })
-  }
-
-  const removeNetworksLayer = (mapInstance: Map) => {
-    if (mapInstance.getLayer(NETWORKS_FILL_LAYER)) {
-      mapInstance.removeLayer(NETWORKS_FILL_LAYER)
-    }
-    if (mapInstance.getSource(NETWORKS_SOURCE)) {
-      mapInstance.removeSource(NETWORKS_SOURCE)
-    }
-
-    mapInstance.once("render", () => {
-      console.info("cypress: networks data removed")
-    })
-  }
-
-  const toggleNetworksLayer = () => {
-    toggleOverlayLayer(OverlayLayer.NETWORKS)
-    if (showNetworksLayer.value) zoomInAtLeastTo(NETWORKS_MIN_ZOOM)
-  }
-
-  const toggleNetwork = (network: Network) => {
-    selectedNetworks.value = toggleValue(selectedNetworks.value, network)
-    Object.values(mapInstancesByIds.value).forEach(applyNetworkFilter)
-  }
-
-  let pendingPanoramaxPictureId: string | null = null
-
-  const highlightPanoramaxPicture = (mapInstance: Map, pictureId: string | null) => {
-    if (!mapInstance.getLayer(PANORAMAX_PICTURES_LAYER)) return
-
-    const baseColor: DataDrivenPropertyValueSpecification<string> = [
-      "case",
-      ["==", ["get", "type"], "equirectangular"],
-      PANORAMAX_PICTURE_360_COLOR,
-      PANORAMAX_PICTURE_FLAT_COLOR
-    ]
-
-    mapInstance.setPaintProperty(
-      PANORAMAX_PICTURES_LAYER,
-      "circle-color",
-      pictureId
-        ? ([
-            "match",
-            ["get", "id"],
-            pictureId,
-            PANORAMAX_SELECTED_PICTURE_COLOR,
-            baseColor
-          ] as DataDrivenPropertyValueSpecification<string>)
-        : baseColor
-    )
-    mapInstance.setPaintProperty(
-      PANORAMAX_PICTURES_LAYER,
-      "circle-stroke-width",
-      pictureId
-        ? ([
-            "match",
-            ["get", "id"],
-            pictureId,
-            PANORAMAX_SELECTED_PICTURE_STROKE_WIDTH,
-            PANORAMAX_PICTURE_STROKE_WIDTH
-          ] as DataDrivenPropertyValueSpecification<number>)
-        : PANORAMAX_PICTURE_STROKE_WIDTH
-    )
-  }
-
-  const addPanoramaxLayer = (mapInstance: Map) => {
-    if (!mapInstance.getSource(PANORAMAX_SOURCE_ID)) {
-      mapInstance.addSource(PANORAMAX_SOURCE_ID, {
-        type: "vector",
-        tiles: [`${PANORAMAX_API}/map/{z}/{x}/{y}.mvt`],
-        minzoom: PANORAMAX_SEQUENCES_MIN_ZOOM,
-        maxzoom: PANORAMAX_SOURCE_MAX_ZOOM
-      })
-    }
-
-    const beforeId = getTerraDrawBeforeId(mapInstance)
-
-    if (!mapInstance.getLayer(PANORAMAX_SEQUENCES_LAYER)) {
-      mapInstance.addLayer(
-        {
-          id: PANORAMAX_SEQUENCES_LAYER,
-          type: "line",
-          source: PANORAMAX_SOURCE_ID,
-          "source-layer": "sequences",
-          minzoom: PANORAMAX_SEQUENCES_MIN_ZOOM,
-          paint: {
-            "line-color": PANORAMAX_SEQUENCE_COLOR,
-            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1, 16, 3],
-            "line-opacity": PANORAMAX_SEQUENCE_OPACITY
-          }
-        },
-        beforeId
-      )
-    }
-
-    if (!mapInstance.getLayer(PANORAMAX_PICTURES_LAYER)) {
-      mapInstance.addLayer(
-        {
-          id: PANORAMAX_PICTURES_LAYER,
-          type: "circle",
-          source: PANORAMAX_SOURCE_ID,
-          "source-layer": "pictures",
-          minzoom: PANORAMAX_PICTURES_MIN_ZOOM,
-          paint: {
-            "circle-radius": ["interpolate", ["linear"], ["zoom"], 17, 4, 22, 8],
-            "circle-color": [
-              "case",
-              ["==", ["get", "type"], "equirectangular"],
-              PANORAMAX_PICTURE_360_COLOR,
-              PANORAMAX_PICTURE_FLAT_COLOR
-            ],
-            "circle-stroke-color": PANORAMAX_PICTURE_STROKE_COLOR,
-            "circle-stroke-width": PANORAMAX_PICTURE_STROKE_WIDTH,
-            "circle-opacity": PANORAMAX_PICTURE_OPACITY
-          }
-        },
-        beforeId
-      )
-    }
-
-    highlightPanoramaxPicture(mapInstance, selectedPanoramaxPicture.value?.id ?? null)
-
-    const clickHandler = async (e: any) => {
-      if (!e.features || e.features.length === 0) return
-
-      const pictureId = e.features[0].properties.id
-      if (!pictureId) return
-
-      pendingPanoramaxPictureId = pictureId
-      highlightPanoramaxPicture(mapInstance, pictureId)
-
-      try {
-        const picture = await getPicture(pictureId, PANORAMAX_API)
-        if (pendingPanoramaxPictureId !== pictureId) return
-        selectedPanoramaxPicture.value = picture
-      } catch (error) {
-        if (pendingPanoramaxPictureId !== pictureId) return
-        console.error("Panoramax: could not load picture", pictureId, error)
-        selectedPanoramaxPicture.value = null
-        highlightPanoramaxPicture(mapInstance, null)
-      }
-    }
-
-    const mouseEnterHandler = () => {
-      mapInstance.getCanvas().style.cursor = "pointer"
-    }
-    const mouseLeaveHandler = () => {
-      mapInstance.getCanvas().style.cursor = ""
-    }
-
-    registerLayerInteractions(mapInstance, PANORAMAX_PICTURES_LAYER, {
-      click: clickHandler,
-      mouseenter: mouseEnterHandler,
-      mouseleave: mouseLeaveHandler
-    })
-
-    mapInstance.once("render", () => {
-      console.info("cypress: panoramax data loaded")
-    })
-  }
-
-  const clearPanoramaxSelection = () => {
-    pendingPanoramaxPictureId = null
-    selectedPanoramaxPicture.value = null
-
-    for (const mapId of Object.keys(mapInstancesByIds.value)) {
-      highlightPanoramaxPicture(mapInstancesByIds.value[mapId], null)
-    }
-  }
-
-  const removePanoramaxLayer = (mapInstance: Map) => {
-    unregisterLayerInteractions(mapInstance, PANORAMAX_PICTURES_LAYER)
-
-    mapInstance.getCanvas().style.cursor = ""
-
-    if (mapInstance.getLayer(PANORAMAX_PICTURES_LAYER)) {
-      mapInstance.removeLayer(PANORAMAX_PICTURES_LAYER)
-    }
-    if (mapInstance.getLayer(PANORAMAX_SEQUENCES_LAYER)) {
-      mapInstance.removeLayer(PANORAMAX_SEQUENCES_LAYER)
-    }
-    if (mapInstance.getSource(PANORAMAX_SOURCE_ID)) {
-      mapInstance.removeSource(PANORAMAX_SOURCE_ID)
-    }
-
-    mapInstance.once("render", () => {
-      console.info("cypress: panoramax data removed")
-    })
-  }
-
-  const zoomInAtLeastTo = (zoom: number) => {
-    for (const mapInstance of Object.values(mapInstancesByIds.value)) {
-      if (mapInstance.getZoom() < zoom) {
-        mapInstance.easeTo({ zoom, duration: 600 })
-      }
-    }
-  }
-
-  const togglePanoramaxLayer = () => {
-    if (showPanoramaxLayer.value) clearPanoramaxSelection()
-    toggleOverlayLayer(OverlayLayer.PANORAMAX)
-    if (showPanoramaxLayer.value) zoomInAtLeastTo(PANORAMAX_ACTIVATION_ZOOM)
-  }
-
-  interface OverlayLayerHandlers {
-    isVisible: Ref<boolean>
-    /** Layer whose presence on the map tells that the overlay is displayed. */
-    layerId: string
-    add: (mapInstance: Map) => void | Promise<void>
-    remove: (mapInstance: Map) => void
-  }
-
-  const overlayLayerHandlers: Record<OverlayLayer, OverlayLayerHandlers> = {
-    [OverlayLayer.QPV]: {
-      isVisible: showQPVLayer,
-      layerId: "qpv-border",
-      add: addQPVLayer,
-      remove: removeQPVLayer
-    },
-    [OverlayLayer.CADASTRE]: {
-      isVisible: showCadastreLayer,
-      layerId: "cadastre-fill",
-      add: addCadastreLayer,
-      remove: removeCadastreLayer
-    },
-    [OverlayLayer.BOUNDARY]: {
-      isVisible: showBoundaryLayer,
-      layerId: "city-boundary",
-      add: addBoundaryLayers,
-      remove: removeBoundaryLayers
-    },
-    [OverlayLayer.PANORAMAX]: {
-      isVisible: showPanoramaxLayer,
-      layerId: PANORAMAX_PICTURES_LAYER,
-      add: addPanoramaxLayer,
-      remove: removePanoramaxLayer
-    },
-    [OverlayLayer.PUBLIC_BUILDINGS]: {
-      isVisible: showPublicBuildingsLayer,
-      layerId: PUBLIC_BUILDINGS_FILL_LAYER,
-      add: addPublicBuildingsLayer,
-      remove: removePublicBuildingsLayer
-    },
-    [OverlayLayer.NETWORKS]: {
-      isVisible: showNetworksLayer,
-      layerId: NETWORKS_FILL_LAYER,
-      add: addNetworksLayer,
-      remove: removeNetworksLayer
-    }
-  }
-
-  const visibleOverlayLayers = computed(() =>
-    Object.values(OverlayLayer).filter((layer) => overlayLayerHandlers[layer].isVisible.value)
-  )
-
-  const addVisibleOverlayLayers = (mapInstance: Map) => {
-    Object.values(overlayLayerHandlers).forEach(({ isVisible, add }) => {
-      if (isVisible.value) {
-        add(mapInstance)
-      }
-    })
-  }
-
-  const removeOverlayLayers = (mapInstance: Map) => {
-    Object.values(overlayLayerHandlers).forEach(({ layerId, remove }) => {
-      if (mapInstance.getLayer(layerId)) {
-        remove(mapInstance)
-      }
-    })
-  }
-
   const initMap = (
     mapId: string,
     initialDatatype: DataType,
     initialDisplayState: MapDisplayState
   ) => {
-    const {
-      filters: initialFilters,
-      mapStyle,
-      overlayLayers,
-      publicBuildingCategories,
-      networks
-    } = initialDisplayState
+    const { filters: initialFilters, mapStyle } = initialDisplayState
     selectedDataType.value = initialDatatype
     selectedMapStyle.value = mapStyle
-    Object.values(OverlayLayer).forEach((layer) => {
-      overlayLayerHandlers[layer].isVisible.value = overlayLayers.includes(layer)
-    })
-    selectedPublicBuildingCategories.value =
-      publicBuildingCategories ?? ALL_PUBLIC_BUILDING_CATEGORIES
-    selectedNetworks.value = networks ?? ALL_NETWORKS
+    restoreOverlays(initialDisplayState)
     setFilteredValues(initialFilters)
-    clearCadastreSelection()
-    clearPanoramaxSelection()
-    clearPublicBuildingSelection()
     controlsAdded.value[mapId] = false
 
     // markRaw: a reactive proxy around a maplibre Map breaks paint updates.
@@ -1572,9 +658,6 @@ export const useMapStore = defineStore("map", () => {
     try {
       shapeDrawing.cleanup()
     } finally {
-      for (const key of Object.keys(layerInteractions.value)) {
-        if (key.startsWith(`${mapId}:`)) delete layerInteractions.value[key]
-      }
       mapInstance.remove()
       delete mapInstancesByIds.value[mapId]
       delete controlsAdded.value[mapId]
@@ -1691,13 +774,7 @@ export const useMapStore = defineStore("map", () => {
     const ring = shapeDrawing.getCurrentShapeCoordinates()
     if (!map || !ring) return
 
-    if (
-      map.getLayer(PANORAMAX_PICTURES_LAYER) &&
-      map.queryRenderedFeatures([e.point.x, e.point.y], { layers: [PANORAMAX_PICTURES_LAYER] })
-        .length > 0
-    ) {
-      return
-    }
+    if (hasRenderedFeatureAt(map, [e.point.x, e.point.y], [PANORAMAX_PICTURES_LAYER])) return
 
     const screen = ring.map((coord) => map.project(coord as [number, number]))
     const xs = screen.map((p) => p.x)
@@ -1810,30 +887,9 @@ export const useMapStore = defineStore("map", () => {
     activeFiltersCount,
     toggleAndApplyFilter,
     resetFilters,
-    showQPVLayer,
-    toggleQPVLayer,
-    showBoundaryLayer,
-    toggleBoundaryLayer,
-    showCadastreLayer,
-    toggleCadastreLayer,
-    selectedCadastreParcel,
-    clearCadastreSelection,
-    showPanoramaxLayer,
-    togglePanoramaxLayer,
     visibleOverlayLayers,
-    selectedPanoramaxPicture,
-    clearPanoramaxSelection,
-    showPublicBuildingsLayer,
-    togglePublicBuildingsLayer,
-    selectedPublicBuildingCategories,
-    togglePublicBuildingCategory,
-    selectedPublicBuilding,
-    clearPublicBuildingSelection,
-    showNetworksLayer,
-    toggleNetworksLayer,
-    selectedNetworks,
     zoomInAtLeastTo,
-    toggleNetwork,
+    ...overlayLayersApi,
     use3D,
     toggle3D,
     zoomTo,

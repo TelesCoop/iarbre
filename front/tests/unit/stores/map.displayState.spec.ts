@@ -28,6 +28,7 @@ vi.mock("maplibre-gl", () => ({
     off = () => undefined
     setPaintProperty = () => undefined
     setFilter = () => undefined
+    getCanvas = () => ({ style: {} })
     getSource = (id: string) => (this.sources.has(id) ? {} : undefined)
     addSource = (id: string) => {
       if (this.sources.has(id)) throw new Error(`Source "${id}" already exists.`)
