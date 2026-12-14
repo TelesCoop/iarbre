@@ -12,7 +12,6 @@ django-storages[s3]==1.14.6
 djangorestframework==3.18.3
 djangorestframework_camel_case==1.4.2
 factory-boy==3.3.3
-fiona==1.10.1
 geopandas==1.2.1
 getconf==1.11.1
 gunicorn==27.0.1
@@ -26,6 +25,7 @@ pillow==13.0.0
 playwright==1.65.3
 protobuf==6.33.6
 psycopg2==2.9.13
+pyogrio==0.13.0
 pyproj==3.8.0
 PyYAML==6.0.4
 rasterio==1.5.2

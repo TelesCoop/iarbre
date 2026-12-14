@@ -1,9 +1,13 @@
+import tempfile
+from pathlib import Path
+
 import geopandas as gpd
 from django.test import TestCase
 from django.contrib.gis.geos import GEOSGeometry
 from shapely.geometry import Polygon
 
 from vegetation.management.commands.add_vegestrate_data import (
+    _iter_chunks,
     save_vegestrate,
     simplify_geom,
     compute_city_vegetation_surfaces,
@@ -94,6 +98,22 @@ class AddVegestrateDataTest(TestCase):
         self.assertEqual(result["map_geometry"].values.crs.to_epsg(), SRID_MAPLIBRE)
         self.assertTrue(result["geometry"].is_valid.all())
         self.assertTrue(result["map_geometry"].is_valid.all())
+
+    def test_iter_chunks_reads_every_feature_once(self):
+        gdf = gpd.GeoDataFrame(
+            {"class": list(range(5))},
+            geometry=[
+                Polygon([(i, 0), (i + 1, 0), (i + 1, 1), (i, 0)]) for i in range(5)
+            ],
+            crs=f"EPSG:{SRID_DOWNLOADED_DATA}",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "vegestrate.gpkg")
+            gdf.to_file(path)
+            chunks = list(_iter_chunks(path, chunk_size=2, total_features=5))
+        self.assertEqual([len(c) for c in chunks], [2, 2, 1])
+        self.assertEqual([v for c in chunks for v in c["class"]], list(range(5)))
+        self.assertEqual(chunks[0].crs.to_epsg(), SRID_DOWNLOADED_DATA)
 
     def test_compute_city_vegetation_surfaces(self):
         city = City.objects.create(
