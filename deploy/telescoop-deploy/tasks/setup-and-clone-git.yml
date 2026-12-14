@@ -6,8 +6,8 @@
 #  - branch
 #  - clone_path
 ---
-- name: Generate /etc/ssh/ RSA host key
-  command: 'ssh-keygen -q -t ed25519 -a 100 -f {{ identity_file_path }} -C "" -N ""'
+- name: Generate git deploy key
+  command: 'ssh-keygen -q -t rsa -b 4096 -f {{ identity_file_path }} -C "" -N ""'
   become_user: "{{ main_user }}"
   args:
     creates: "{{ identity_file_path }}"
