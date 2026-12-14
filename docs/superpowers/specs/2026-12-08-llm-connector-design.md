@@ -110,7 +110,7 @@ Methodology files do not exist yet for every exposed dataset (notably PET, shade
 ia·rbre tools:
 
 - `search_datasets(query)`: keyword search over the catalog, including not-available entries.
-- `describe_dataset(id)`: full catalog entry.
+- `describe_dataset(id, city?)`: full catalog entry, plus the distinct values actually present in each coded field, optionally restricted to one commune.
 - `query_features(dataset, where?, spatial?, raster_condition?, output)`: attribute filters, a spatial filter and an optional raster condition, all evaluated server-side. `output` is a count, a short list (capped) or aggregates (sum of areas, group-by). Geometry is never returned inline.
 - `raster_stats(raster, hour?, at)`: values of a raster at a point or summarised over shapes (a commune, a selection).
 - `map_link(...)`: a carte.iarbre.fr URL (see Outputs).
@@ -119,6 +119,14 @@ ia·rbre tools:
 **Server-side crossing** ("internal tool calling"): a spatial filter can reference an ia·rbre feature (City by INSEE code, Iris, Cadastre parcel, any catalog row), an IGN feature, or a selection; the server fetches the reference geometry itself and intersects in PostGIS. Local tables are preferred (City, Iris and Cadastre already cover the Métropole); IGN WFS GetFeature is only used for IGN features with no local equivalent. *(Claude's call, to review.)* A raster condition (e.g. PET hour 16 below a class bound) is evaluated with rasterio over the selected shapes. The model passes identifiers, never geometries.
 
 **Selections are stateless** *(Claude's call, to review)*: a selection is a query definition (dataset + filters), not stored results. The model passes it again to reference it; `export` signs the definition into the download link and the server recomputes it on download (same idea as geocontext's encrypted proxy token). No server-side session state, works across processes.
+
+**Server-side guards.** A rule written in a prompt is only a request; a check on the server is a guarantee. Before any count:
+
+- `where` values are checked against the values present in the table; an unknown value is rejected with the closest existing ones, never counted as 0.
+- Commune names are resolved to INSEE codes by the server (`City`); the model's code is not trusted as is.
+- `raster_stats` and raster conditions require a spatial scope (commune, IRIS, selection); no zonal statistics over the whole Métropole.
+
+**Zero results are explained.** When `query_features` returns 0, the server recounts with each filter removed in turn and reports which filter blocks, so a real zero is told apart from an over-constrained query.
 
 IGN tools passed through from geocontext, namespaced: geocode, adminexpress, cadastre, urbanisme (exact subset to settle on the live tool list). Their descriptions are rewritten where useful to point toward ia·rbre use.
 
@@ -145,6 +153,14 @@ Kept as test cases for whether the catalog and tools are enough:
 1. "Find in the public domain spots > 20 m² with a decent thermal comfort at 4pm." Expected today: PET hour 16 is available, but the public-domain layer (Espaces publics) is not; the answer says so and offers what can be crossed.
 2. The wooded areas email: "identify wooded areas on Métropole parcels or public domain, excluding ENS and compensation sites, per city". Expected: Vegestrate trees available, ownership / ENS / compensation not available; offers the wooded areas per city as a download to cross internally.
 3. Further questions drawn from the 13 usages on https://iarbre.fr/usages/.
+
+## Later (not v1)
+
+Ideas from a land-search MCP built the same way (warehouse + business criteria + server-side guards), kept for after the user tests:
+
+- **Business criteria catalog** above the datasets: named criteria ("ombre à 16h", "confort thermique correct") mapped to a filter on a dataset with the producer's threshold, cited. The model picks a criterion instead of composing raw filters. Still question-independent.
+- **Per-parcel precomputed attributes** (mean plantability, canopy share, PET summary per hour) on Cadastre, so crossings over the whole Métropole stay fast.
+- **Map driven by the server**: the map link encodes the selection actually counted (filters, parcels), not only a layer and a view. Needs front changes; MCP Apps map is the further step.
 
 ## Left to the builder
 
