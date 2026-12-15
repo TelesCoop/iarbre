@@ -23,7 +23,7 @@ numpy==2.5.5
 openpyxl==3.1.5
 pillow==13.0.0
 playwright==1.66.0
-protobuf==6.33.6
+protobuf==7.37.0
 psycopg2==2.9.13
 pyogrio==0.13.0
 pyproj==3.8.0
