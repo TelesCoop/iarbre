@@ -192,11 +192,160 @@ jobs:
         if: steps.cache-node.outputs.cache-hit != 'true'
         run: npm ci && npx allow-scripts
         working-directory: ./front
+      - name: Run vitest unit tests
+        run: npx vitest run --coverage
+        working-directory: ./front
       - name: Install Cypress binary
         run: npx cypress install
         working-directory: ./front
       - name: Run cypress component tests
         run: CYPRESS_COVERAGE=true npx cypress run --component
+        working-directory: ./front
+
+      - name: Upload vitest coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-vitest
+          path: front/coverage-vitest/coverage-final.json
+          retention-days: 1
+      - name: Upload component coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-cypress-component
+          path: front/.nyc_output/out.json
+          include-hidden-files: true
+          retention-days: 1
+
+  e2e-tests:
+    runs-on: ubuntu-24.04
+    needs: setup
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: pip install -r back/requirements.txt
+
+      # Same PostGIS as the server (Ubuntu archive), not the pgdg build that can require a newer PG minor
+      - name: Pin PostGIS to the Ubuntu archive
+        run: |
+          printf 'Package: postgresql-16-postgis-3*\nPin: release o=Ubuntu\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/postgis >/dev/null
+
+      - name: Set up PostGIS
+        uses: nyurik/action-setup-postgis@v2
+        with:
+          postgres-version: "16"
+          username: myuser
+          password: securepassword
+          database: mydatabase
+          port: 5432
+        id: postgres
+
+      - name: Create local_settings.ini
+        run: |
+          cat <<EOF > back/local_settings.ini
+          [database]
+          engine=postgresql
+          user=myuser
+          name=mydatabase
+          password=securepassword
+          EOF
+      - name: Migrate database
+        run: python manage.py migrate
+        working-directory: ./back
+      - name: Populate the database
+        run: python manage.py populate -e2e=True
+        working-directory: ./back
+      - name: Run back-end server in background
+        run: python manage.py runserver localhost:8000 &
+        working-directory: ./back
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ./front/.nvmrc
+          cache: "npm"
+          cache-dependency-path: ./front/package-lock.json
+      - name: Restore Node.js cache from node-setup
+        uses: actions/cache@v6
+        with:
+          path: ./front/node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('front/package-lock.json') }}
+      - name: Install front js dependencies if not cached
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm ci && npx allow-scripts
+        working-directory: ./front
+      - name: Build front
+        run: npm run build
+        working-directory: "./front"
+        env:
+          CYPRESS_COVERAGE: true
+      - name: Run e2e tests
+        uses: cypress-io/github-action@v7
+        with:
+          start: npm run preview
+          browser: chrome
+          config-file: cypress.config.ts
+          working-directory: ./front
+        env:
+          CYPRESS_COVERAGE: true
+      - name: Upload e2e coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-cypress-e2e
+          path: front/.nyc_output/out.json
+          include-hidden-files: true
+          retention-days: 1
+      - name: Upload cypress screenshots
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: cypress-screenshot
+          path: |
+            front/cypress/screenshots
+          retention-days: 10
+
+  frontend-coverage:
+    runs-on: ubuntu-24.04
+    needs: [frontend-tests, e2e-tests]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ./front/.nvmrc
+          cache: "npm"
+          cache-dependency-path: ./front/package-lock.json
+      - name: Restore Node.js cache
+        uses: actions/cache@v6
+        with:
+          path: ./front/node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('front/package-lock.json') }}
+      - name: Install front js dependencies if not cached
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm ci && npx allow-scripts
+        working-directory: ./front
+      - name: Download component and e2e coverage
+        uses: actions/download-artifact@v7
+        with:
+          pattern: coverage-cypress-*
+          path: front/.nyc_cypress
+      - name: Download vitest coverage
+        uses: actions/download-artifact@v7
+        with:
+          name: coverage-vitest
+          path: front/coverage-vitest
+      # Cypress coverage is stored in compiled-code positions, vitest's in source positions: remap each Cypress run on its own before merging
+      - name: Merge vitest, component and e2e coverage
+        run: |
+          mkdir -p .nyc_output
+          for run in .nyc_cypress/*/; do
+            name=$(basename "$run")
+            npx nyc report --temp-dir "$run" --report-dir "coverage-remapped/$name" --reporter json --exclude-after-remap false
+            cp "coverage-remapped/$name/coverage-final.json" ".nyc_output/$name.json"
+          done
+          cp coverage-vitest/coverage-final.json .nyc_output/vitest.json
         working-directory: ./front
 
       - name: Generate frontend coverage report
@@ -285,87 +434,6 @@ jobs:
           label: Frontend coverage
           message: ${{ env.FRONTEND_COVERAGE_PERCENT }}%
           color: ${{ env.FRONTEND_BADGE_COLOR }}
-
-  e2e-tests:
-    runs-on: ubuntu-24.04
-    needs: setup
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: "pip"
-      - run: pip install -r back/requirements.txt
-
-      # Same PostGIS as the server (Ubuntu archive), not the pgdg build that can require a newer PG minor
-      - name: Pin PostGIS to the Ubuntu archive
-        run: |
-          printf 'Package: postgresql-16-postgis-3*\nPin: release o=Ubuntu\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/postgis >/dev/null
-
-      - name: Set up PostGIS
-        uses: nyurik/action-setup-postgis@v2
-        with:
-          postgres-version: "16"
-          username: myuser
-          password: securepassword
-          database: mydatabase
-          port: 5432
-        id: postgres
-
-      - name: Create local_settings.ini
-        run: |
-          cat <<EOF > back/local_settings.ini
-          [database]
-          engine=postgresql
-          user=myuser
-          name=mydatabase
-          password=securepassword
-          EOF
-      - name: Migrate database
-        run: python manage.py migrate
-        working-directory: ./back
-      - name: Populate the database
-        run: python manage.py populate -e2e=True
-        working-directory: ./back
-      - name: Run back-end server in background
-        run: python manage.py runserver localhost:8000 &
-        working-directory: ./back
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ./front/.nvmrc
-          cache: "npm"
-          cache-dependency-path: ./front/package-lock.json
-      - name: Restore Node.js cache from node-setup
-        uses: actions/cache@v6
-        with:
-          path: ./front/node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('front/package-lock.json') }}
-      - name: Install front js dependencies if not cached
-        if: steps.cache-node.outputs.cache-hit != 'true'
-        run: npm ci && npx allow-scripts
-        working-directory: ./front
-      - name: Build front
-        run: npm run build
-        working-directory: "./front"
-      - name: Run e2e tests
-        uses: cypress-io/github-action@v7
-        with:
-          start: npm run preview
-          browser: chrome
-          config-file: cypress.config.ts
-          working-directory: ./front
-        env:
-          CYPRESS_COVERAGE: true
-      - name: Upload cypress screenshots
-        uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: cypress-screenshot
-          path: |
-            front/cypress/screenshots
-          retention-days: 10
 
   doc-tests:
     runs-on: ubuntu-24.04

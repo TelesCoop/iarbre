@@ -1,5 +1,6 @@
 """Parsing and validation of user-drawn polygons."""
 
+import json
 import logging
 
 from django.contrib.gis.geos import GEOSGeometry
@@ -31,7 +32,7 @@ def parse_polygon(polygon_geojson):
         raise InvalidPolygon("No polygon data provided")
 
     try:
-        polygon = GEOSGeometry(str(polygon_geojson))
+        polygon = GEOSGeometry(json.dumps(polygon_geojson))
         if polygon.srid is None or polygon.srid == 0:
             polygon.srid = SRID_DOWNLOADED_DATA
         polygon.transform(SRID_DB)
