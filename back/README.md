@@ -40,7 +40,7 @@ Le backend nécessite [GDAL](https://gdal.org/en/stable/) et [PostGIS](https://p
 Il s'installent via `apt` :
 
 ```bash
-sudo apt install postgresql-14 postgresql-14-postgis-3 postgresql-server-dev-14 python3-psycopg2
+sudo apt install postgresql-18 postgresql-18-postgis-3 postgresql-server-dev-18 python3-psycopg2
 sudo apt install binutils libproj-dev gdal-bin  # Pour les requêtes géographiques
 ```
 
