@@ -71,30 +71,8 @@ jobs:
       # https://github.com/actions/setup-python/blob/main/README.md#caching-packages-dependencies
       - run: pip install -r back/requirements.txt
 
-      # Same PostGIS as the server (Ubuntu archive), not the pgdg build that can require a newer PG minor
-      - name: Pin PostGIS to the Ubuntu archive
-        run: |
-          printf 'Package: postgresql-18-postgis-3*\nPin: release o=Ubuntu\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/postgis >/dev/null
-
       - name: Set up PostGIS
-        uses: nyurik/action-setup-postgis@v2
-        with:
-          postgres-version: "18"
-          username: myuser
-          password: securepassword
-          database: mydatabase
-          port: 5432
-        id: postgres
-
-      - name: Create local_settings.ini
-        run: |
-          cat <<EOF > back/local_settings.ini
-          [database]
-          engine=postgresql
-          user=myuser
-          name=mydatabase
-          password=securepassword
-          EOF
+        uses: ./.github/actions/setup-postgis
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -114,8 +92,6 @@ jobs:
 
       - name: Enforce pre-commit hook server side
         env:
-          DATABASE_URL: "postgres://myuser:securepassword@localhost:5432/mydatabase"
-          PGSERVICE: ${{ steps.postgres.outputs.service-name }}
           SKIP: django-test
           # We are already running django-test just bellow : `Generate coverage report`
         uses: pre-commit/action@v3.0.1
@@ -228,30 +204,8 @@ jobs:
           cache: "pip"
       - run: pip install -r back/requirements.txt
 
-      # Same PostGIS as the server (Ubuntu archive), not the pgdg build that can require a newer PG minor
-      - name: Pin PostGIS to the Ubuntu archive
-        run: |
-          printf 'Package: postgresql-18-postgis-3*\nPin: release o=Ubuntu\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/postgis >/dev/null
-
       - name: Set up PostGIS
-        uses: nyurik/action-setup-postgis@v2
-        with:
-          postgres-version: "18"
-          username: myuser
-          password: securepassword
-          database: mydatabase
-          port: 5432
-        id: postgres
-
-      - name: Create local_settings.ini
-        run: |
-          cat <<EOF > back/local_settings.ini
-          [database]
-          engine=postgresql
-          user=myuser
-          name=mydatabase
-          password=securepassword
-          EOF
+        uses: ./.github/actions/setup-postgis
       - name: Migrate database
         run: python manage.py migrate
         working-directory: ./back
