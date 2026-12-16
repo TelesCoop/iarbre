@@ -50,7 +50,7 @@
     - name: Create postgis extension in {{ database_name }}
       community.postgresql.postgresql_ext:
         name: postgis
-        db: "{{ database_name }}"
+        login_db: "{{ database_name }}"
       become: true
       become_user: postgres
 
