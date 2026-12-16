@@ -97,7 +97,7 @@
 
         - name: Check the restored database has its migration history
           community.postgresql.postgresql_query:
-            db: "{{ database_name }}"
+            login_db: "{{ database_name }}"
             query: "SELECT count(*) AS applied FROM django_migrations"
           become: true
           become_user: postgres
