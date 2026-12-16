@@ -24,7 +24,9 @@ vi.mock("terra-draw", () => {
     }
   }
   return {
-    TerraDraw: vi.fn(() => terraDrawMock),
+    TerraDraw: vi.fn(function () {
+      return terraDrawMock
+    }),
     TerraDrawPointMode: Stub,
     TerraDrawPolygonMode: Stub,
     TerraDrawRectangleMode: Stub,

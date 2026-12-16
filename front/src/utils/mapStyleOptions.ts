@@ -1,4 +1,7 @@
+import type { StyleSpecification } from "maplibre-gl"
 import { MapStyle } from "@/utils/enum"
+import mapStyles from "@/map/map-style.json"
+import { getFullBaseApiUrl } from "@/api"
 
 export interface MapStyleSource {
   provider: string
@@ -83,4 +86,20 @@ export const applyMapStyleAttributions = <T extends { sources?: Record<string, a
     }
   }
   return style
+}
+
+/**
+ * Deep-clone the raw maplibre style JSON for a given MapStyle, inject the
+ * backend base URL and the Carto basemap key where needed and apply
+ * centralized source attributions. When no Carto key is configured, the
+ * `?key=` parameter is dropped so the keyless basemaps are used.
+ * Reference: https://maplibre.org/maplibre-gl-js/docs/examples/map-tiles/
+ * https://www.reddit.com/r/QGIS/comments/q0su5b/comment/hfabj8f/
+ */
+export const loadMapStyle = (style: MapStyle): StyleSpecification => {
+  const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
+  const rawStyle = JSON.stringify(mapStyles[style])
+    .replace("{API_BASE_URL}", getFullBaseApiUrl())
+    .replace(/\?key=\{CARTO_API_KEY\}/g, cartoApiKey ? `?key=${cartoApiKey}` : "")
+  return applyMapStyleAttributions(JSON.parse(rawStyle)) as StyleSpecification
 }

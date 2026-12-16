@@ -1,0 +1,24 @@
+name: Set up PostGIS
+description: Start the runner's PostgreSQL 18 with PostGIS from the Ubuntu archive, as on the server, and write back/local_settings.ini
+runs:
+  using: composite
+  steps:
+    - name: Install PostGIS and start PostgreSQL
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y postgresql-18-postgis-3
+        sudo systemctl start postgresql.service
+        sudo -u postgres psql -c "CREATE USER myuser WITH SUPERUSER PASSWORD 'securepassword'"
+        sudo -u postgres createdb -O myuser mydatabase
+
+    - name: Create local_settings.ini
+      shell: bash
+      run: |
+        cat <<EOF > back/local_settings.ini
+        [database]
+        engine=postgresql
+        user=myuser
+        name=mydatabase
+        password=securepassword
+        EOF

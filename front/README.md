@@ -37,6 +37,12 @@ npm run  type-check
 ### Exécuter des tests unitaires avec [Vitest](https://vitest.dev/)
 
 ```sh
+npm run test:unit
+```
+
+### Exécuter des tests de composants avec [Cypress](https://www.cypress.io/)
+
+```sh
 npx cypress run --component
 ```
 

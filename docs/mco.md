@@ -88,8 +88,8 @@ Environ 30min, d'abord sur ordi puis sur mobile.
 
 | Composant            | Version | Fin de support |
 | -------------------- | ------- | -------------- |
-| Ubuntu (serveur)     | 24.04   | avril 2029     |
-| Python               | 3.12    | octobre 2028   |
-| PostgreSQL / PostGIS | 16 / 3  | novembre 2028  |
+| Ubuntu (serveur)     | 26.04   | avril 2031     |
+| Python               | 3.14    | octobre 2030   |
+| PostgreSQL / PostGIS | 18 / 3  | novembre 2030  |
 | Django               | 5.2 LTS | avril 2028     |
-| Node.js              | 24      | avril 2028     |
+| Node.js              | 26      | avril 2029     |
