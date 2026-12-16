@@ -7,7 +7,7 @@ on:
 
 jobs:
   check-open-pr:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       has_open_pr: ${{ steps.set_output.outputs.has_open_pr }}
       pr_number: ${{ steps.set_output.outputs.pr_number }}
@@ -32,7 +32,7 @@ jobs:
     if: >-
       !startsWith(github.head_ref || github.ref_name, 'dependabot/') &&
       (github.event_name == 'pull_request' || (github.event_name == 'push' && needs.check-open-pr.outputs.has_open_pr == 'true'))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - name: Extract branch name
