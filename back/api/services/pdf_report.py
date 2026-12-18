@@ -22,9 +22,6 @@ class PdfExportTimeout(Exception):
     pass
 
 
-# --- Export scope -----------------------------------------------------------------
-
-
 def store_export_scope(scope: dict) -> str:
     token = uuid.uuid4().hex
     cache.set(f"{CACHE_PREFIX}:{token}", scope, timeout=TTL_SECONDS)
@@ -33,9 +30,6 @@ def store_export_scope(scope: dict) -> str:
 
 def get_export_scope(token: str) -> dict | None:
     return cache.get(f"{CACHE_PREFIX}:{token}")
-
-
-# --- Rendering --------------------------------------------------------------------
 
 
 def _render(token: str, frontend_url: str) -> bytes:

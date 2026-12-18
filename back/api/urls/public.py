@@ -40,7 +40,6 @@ router.register(r"iris", IrisView, basename="iris")
 
 # Sections follow the modules of ``api.views``.
 urlpatterns = [
-    # --- tiles ----------------------------------------------------------------------
     path(
         "tiles/<geolevel>/<datatype>/<zoom>/<x>/<y>.mvt",
         TileView.as_view(),
@@ -66,7 +65,6 @@ urlpatterns = [
         ShadowTileView.as_view(),
         name="shadow-tile",
     ),
-    # --- spatial --------------------------------------------------------------------
     path(
         "tiles/vegetation-height/value/",
         VegetationHeightAtPointView.as_view(),
@@ -82,14 +80,12 @@ urlpatterns = [
         BiosphereLandCoverAtPointView.as_view(),
         name="biosphere-land-cover-at-point",
     ),
-    # --- dashboard ------------------------------------------------------------------
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path(
         "dashboard/in-polygon/",
         DashboardPolygonView.as_view(),
         name="dashboard-in-polygon",
     ),
-    # --- reference ------------------------------------------------------------------
     path("", include(router.urls)),
     path("boundaries/cities/", CityBoundaryView.as_view(), name="city-boundaries"),
     path("qpv/", QPVListView.as_view(), name="qpv-list"),
@@ -98,7 +94,6 @@ urlpatterns = [
         PublicBuildingListView.as_view(),
         name="public-buildings-list",
     ),
-    # --- geoservices ----------------------------------------------------------------
     path("wfs/", IArbreWFSView.as_view(), name="wfs"),
     path("wms/", IArbreWMSView.as_view(), name="wms"),
     path(
@@ -106,9 +101,7 @@ urlpatterns = [
         RasterDownloadView.as_view(),
         name="download-raster",
     ),
-    # --- system ---------------------------------------------------------------------
     path("metadata/", MetadataView.as_view(), name="metadata"),
-    # --- documentation --------------------------------------------------------------
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "docs/",

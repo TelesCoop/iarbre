@@ -17,21 +17,18 @@ from api.views import (
 )
 
 urlpatterns = [
-    # --- tiles ----------------------------------------------------------------------
     # Proxy of the Grand Lyon WMS: third parties should use the source.
     path(
         "orthophoto/<int:z>/<int:x>/<int:y>.png",
         OrthophotoTileView.as_view(),
         name="orthophoto-tile",
     ),
-    # --- spatial --------------------------------------------------------------------
     # ``id`` is a database key that changes on every data import.
     path(
         "tiles/<datatype>/<id>/",
         TileDetailsView.as_view(),
         name="retrieve-tile-details",
     ),
-    # --- dashboard ------------------------------------------------------------------
     path(
         "dashboard/export-scope/<str:token>/",
         DashboardExportScopeView.as_view(),
@@ -42,7 +39,6 @@ urlpatterns = [
         DashboardExportPdfView.as_view(),
         name="dashboard-export-pdf",
     ),
-    # --- user -----------------------------------------------------------------------
     path("feedback/", FeedbackView.as_view(), name="create-feedback"),
     path("short-links/", ShortLinkCreateView.as_view(), name="create-short-link"),
     path(

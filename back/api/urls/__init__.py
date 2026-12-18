@@ -21,7 +21,6 @@ urlpatterns = [
     path("v1/", include("api.urls.public")),
     path("app/", include("api.urls.app")),
     path("health-check/", HealthCheckView.as_view(), name="health-check"),
-    # --- legacy aliases -------------------------------------------------------------
     path("wfs/", IArbreWFSView.as_view()),
     path("wms/", IArbreWMSView.as_view()),
     path("rasters/<str:raster_type>/", RasterDownloadView.as_view()),

@@ -41,9 +41,6 @@ from api.throttling import (
 from iarbre_data.models import City, Iris
 
 
-# --- Data -------------------------------------------------------------------------
-
-
 def _dashboard_response(data: dict) -> Response:
     serializer = DashboardSerializer(data=data)
     serializer.is_valid(raise_exception=True)
@@ -127,9 +124,6 @@ class DashboardPolygonView(APIView):
                 polygon_scope(polygon), aggregate_plantability_from_polygon(polygon)
             )
         )
-
-
-# --- PDF report -------------------------------------------------------------------
 
 
 class DashboardExportScopeView(APIView):

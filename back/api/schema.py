@@ -24,8 +24,6 @@ TAG_GEOSERVICES = "Téléchargement et flux SIG"
 TAG_METADATA = "Métadonnées"
 
 
-# --- Reusable pieces --------------------------------------------------------------
-
 LAT_LNG_PARAMETERS = [
     OpenApiParameter("lat", float, required=True, description="Latitude EPSG:4326"),
     OpenApiParameter("lng", float, required=True, description="Longitude EPSG:4326"),

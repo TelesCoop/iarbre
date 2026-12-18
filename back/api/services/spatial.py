@@ -17,9 +17,6 @@ def _round_or_zero(value: float | None) -> float:
     return round(value, INDICE_ROUNDING_DECIMALS) if value else 0
 
 
-# --- Scores in polygon --------------------------------------------------------
-
-
 def polygon_scores(datatype: str, tiles: QuerySet) -> dict:
     """Scores of ``tiles`` (already filtered on the polygon) for a frontend
     datatype among plantability, vulnerability and plantability_vulnerability."""
@@ -119,9 +116,6 @@ def _plantability_vulnerability_scores(tiles: QuerySet) -> dict:
         "vulnerability_indice_day": _round_or_zero(vuln_result["avg_day"]),
         "vulnerability_indice_night": _round_or_zero(vuln_result["avg_night"]),
     }
-
-
-# --- Land cover around a point ------------------------------------------------
 
 
 def land_cover_at_point(lat: float, lng: float) -> list[dict]:

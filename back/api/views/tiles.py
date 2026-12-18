@@ -70,9 +70,6 @@ def _int_param(request, name: str, allowed) -> int:
     return value
 
 
-# --- Vector tiles ---------------------------------------------------------------
-
-
 MVT_DATATYPES = [
     "plantability",
     "vegestrate",
@@ -164,9 +161,6 @@ class NetworksTileView(APIView):
         )
         mvt_data = worker.build_tile(mercantile.Tile(x, y, z), z)
         return HttpResponse(mvt_data or b"", content_type="application/x-protobuf")
-
-
-# --- Raster tiles from local GeoTIFFs -------------------------------------------
 
 
 class RasterTileView(APIView):
@@ -309,9 +303,6 @@ class PetTileView(HourlyRasterTileView):
 class ShadowTileView(HourlyRasterTileView):
     def raster_name(self, request) -> str:
         return SHADOW_RASTER
-
-
-# --- Orthophoto proxied from Grand Lyon --------------------------------------------
 
 
 class OrthophotoTileView(APIView):

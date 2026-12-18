@@ -134,9 +134,6 @@ def assemble_dashboard_data(scope: DashboardScope, plantability: dict) -> dict:
     }
 
 
-# --- Plantability -----------------------------------------------------------
-
-
 def aggregate_plantability(scope: DashboardScope) -> dict:
     """Plantability for a predefined scale, from precomputed plantability_counts."""
     if scope.iris:
@@ -259,9 +256,6 @@ def _meta_factors_from_iris_counts(counts_by_iris: dict[int, int]) -> dict:
     if total_weight == 0:
         return {}
     return {key: safe_round(value / total_weight) for key, value in weighted.items()}
-
-
-# --- Other indicators ---------------------------------------------------------
 
 
 def _serialize_city(city: City | None) -> dict | None:

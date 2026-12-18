@@ -93,9 +93,6 @@ def _invalid_lat_lng_response() -> Response:
     )
 
 
-# --- Feature details ------------------------------------------------------------
-
-
 class TileDetailsView(generics.RetrieveAPIView):
     def _get_serializer_by_datatype(self, datatype):
         serializer_per_datatype = {
@@ -123,9 +120,6 @@ class TileDetailsView(generics.RetrieveAPIView):
             return Response(serializer(instance).data)
         except MVTTile.DoesNotExist:
             raise Http404
-
-
-# --- Values at a point ------------------------------------------------------------
 
 
 @extend_schema(
@@ -193,9 +187,6 @@ class BiosphereLandCoverAtPointView(APIView):
         lat, lng = point
 
         return Response(land_cover_at_point(lat, lng))
-
-
-# --- Aggregates in an area --------------------------------------------------------
 
 
 @extend_schema(

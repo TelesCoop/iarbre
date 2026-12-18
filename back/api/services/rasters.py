@@ -26,9 +26,6 @@ def vegetation_height_raster() -> Path:
     return Path(settings.MEDIA_ROOT) / WMS_RASTER_DIR / VEGETATION_HEIGHT_RASTER
 
 
-# --- Reading ------------------------------------------------------------------
-
-
 def read_tile(
     raster_path: Path, tile: mercantile.Tile
 ) -> tuple[np.ndarray | None, float | None]:
@@ -82,9 +79,6 @@ def sample_at_point(raster_path: Path, lng: float, lat: float) -> int | None:
         if src.nodata is not None and value == int(src.nodata):
             return None
         return value
-
-
-# --- Encoding -----------------------------------------------------------------
 
 
 def colorize(

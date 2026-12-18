@@ -31,9 +31,6 @@ logger = logging.getLogger(__name__)
 wfs_logger = logging.getLogger("wfs")
 
 
-# --- WFS ----------------------------------------------------------------------
-
-
 def _parse_bbox(bbox_str):
     """Parse a WFS BBOX param into (Polygon, srid).
 
@@ -230,9 +227,6 @@ class IArbreWFSView(WFSView):
                 fields=["geometry", "indice"],
             ),
         ]
-
-
-# --- WMS ----------------------------------------------------------------------
 
 
 _XLINK = "http://www.w3.org/1999/xlink"
@@ -475,9 +469,6 @@ class IArbreWMSView(APIView):
         if not (0 < width <= _MAX_SIZE and 0 < height <= _MAX_SIZE):
             raise ValueError(f"WIDTH and HEIGHT must be between 1 and {_MAX_SIZE}")
         return width, height
-
-
-# --- Raster downloads -------------------------------------------------------
 
 
 def _entry(path: str, filename: str | None = None) -> tuple[str, str]:
