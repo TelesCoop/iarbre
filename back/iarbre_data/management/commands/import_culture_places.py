@@ -1,0 +1,118 @@
+import json
+import time
+
+import geopandas as gpd
+import pandas as pd
+import requests
+from django.core.management import BaseCommand
+from requests.adapters import HTTPAdapter
+from shapely.geometry import Point
+from urllib3.util import Retry
+
+from iarbre_data.data_config import CULTURE_PLACES, PUBLIC_BUILDINGS
+from iarbre_data.models import PublicBuilding
+from iarbre_data.settings import SRID_DB, SRID_DOWNLOADED_DATA
+from iarbre_data.utils.download import download_dbtopo
+
+
+session = requests.Session()
+session.headers["User-Agent"] = "iarbre-culture-importer/1.0"
+session.mount(
+    "https://",
+    HTTPAdapter(
+        max_retries=Retry(total=5, backoff_factor=2, status_forcelist=[429, 503])
+    ),
+)
+
+
+def geocode(address: str) -> Point | None:
+    """Geocode with Photon restricted to the Lyon area, like the front geocoder."""
+    time.sleep(CULTURE_PLACES["geocoder_delay_s"])
+    response = session.get(
+        CULTURE_PLACES["geocoder_url"],
+        params={"q": address, "bbox": CULTURE_PLACES["geocoder_bbox"], "limit": 1},
+        timeout=30,
+    )
+    response.raise_for_status()
+    features = response.json()["features"]
+    if not features:
+        return None
+    return (
+        gpd.GeoSeries(
+            [Point(features[0]["geometry"]["coordinates"])], crs=SRID_DOWNLOADED_DATA
+        )
+        .to_crs(SRID_DB)
+        .iloc[0]
+    )
+
+
+def find_footprint(point: Point, candidates: gpd.GeoSeries, snap_distance: float = 0):
+    """Smallest candidate containing the point, else the nearest one within snap_distance."""
+    containing = candidates.iloc[candidates.sindex.query(point, predicate="within")]
+    if not containing.empty:
+        return containing.loc[containing.area.idxmin()]
+    if snap_distance:
+        _, nearest = candidates.sindex.nearest(point, max_distance=snap_distance)
+        if len(nearest):
+            return candidates.iloc[nearest[0]]
+    return None
+
+
+class Command(BaseCommand):
+    help = (
+        "Write the curated culture places to a GeoJSON file served by the showcase. "
+        "No database write: the showcase shares the preprod database."
+    )
+
+    def handle(self, *args, **options):
+        places = pd.read_csv(CULTURE_PLACES["csv"])
+        footprints = {
+            "batiment": download_dbtopo(PUBLIC_BUILDINGS["bdtopo_url"]).geometry,
+            "zone": download_dbtopo(
+                PUBLIC_BUILDINGS["bdtopo_url"],
+                typename=PUBLIC_BUILDINGS["bdtopo_typename"],
+                cache_name="public_buildings",
+                columns=PUBLIC_BUILDINGS["bdtopo_columns"],
+            ).geometry,
+        }
+        snap_distances = {"batiment": CULTURE_PLACES["snap_distance_m"], "zone": 0}
+
+        buildings = []
+        for place in places.itertuples():
+            label = f"{place.structure} - {place.lieu}"
+            point = geocode(place.adresse)
+            if point is None:
+                self.stderr.write(f"Skipped, address not found: {label}")
+                continue
+            footprint = find_footprint(
+                point, footprints[place.emprise], snap_distances[place.emprise]
+            )
+            if footprint is None:
+                self.stderr.write(f"No {place.emprise} found, kept as point: {label}")
+            buildings.append(
+                {
+                    "geometry": point if footprint is None else footprint,
+                    "name": place.structure,
+                    "category": PublicBuilding.Category.CULTURE.value,
+                    "nature": place.type,
+                    "nature_detaillee": place.lieu,
+                    "student_count": None,
+                    "education_priority": None,
+                    "capacity": None,
+                }
+            )
+
+        collection = (
+            gpd.GeoDataFrame(buildings, crs=SRID_DB)
+            .to_crs(SRID_DOWNLOADED_DATA)
+            .to_geo_dict()
+        )
+        for feature_id, feature in enumerate(collection["features"], start=1):
+            feature["id"] = feature_id
+        CULTURE_PLACES["geojson"].write_text(json.dumps(collection, ensure_ascii=False))
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Imported {len(buildings)}/{len(places)} culture places"
+            )
+        )
