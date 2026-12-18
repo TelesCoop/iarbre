@@ -32,6 +32,8 @@ export const useShapeSelection = ({
   const shapeEditing = ref<boolean>(false)
   const liveArea = ref<number | null>(null)
   const isCalculating = ref<boolean>(false)
+  /** The shape is a culture place zone: read-only, the map stays in pointer use. */
+  const isPlaceZone = ref<boolean>(false)
   const shapeDrawing = useShapeDrawing()
 
   const isShapeMode = computed(() => selectionMode.value !== SelectionMode.POINT)
@@ -120,6 +122,7 @@ export const useShapeSelection = ({
   }
 
   const resetToDrawingState = (mode: SelectionMode) => {
+    isPlaceZone.value = false
     shapeEditing.value = false
     liveArea.value = null
     changeSelectionMode(mode)
@@ -133,7 +136,18 @@ export const useShapeSelection = ({
     shapeEditing.value = true
   }
 
+  /** Show a culture place zone as a finished, read-only shape and compute its scores. */
+  const drawZone = (zone: ZonePolygon) => {
+    resetToDrawingState(SelectionMode.POLYGON)
+    shapeDrawing.showPolygon(zone)
+    markShapeFinished()
+    isPlaceZone.value = true
+    recomputeLiveArea()
+    requestScoreIfWithinLimit()
+  }
+
   const exitShapeMode = () => {
+    isPlaceZone.value = false
     shapeEditing.value = false
     liveArea.value = null
     shapeDrawing.clearDrawing()
@@ -141,7 +155,7 @@ export const useShapeSelection = ({
   }
 
   const handleEditingMapClick = (e: { point: { x: number; y: number } }) => {
-    if (drawingState.value !== "editing") return
+    if (drawingState.value !== "editing" || isPlaceZone.value) return
     const map = getMainMap()
     const ring = shapeDrawing.getCurrentShapeCoordinates()
     if (!map || !ring) return
@@ -196,6 +210,8 @@ export const useShapeSelection = ({
     enterShapeMode,
     startNewShape,
     markShapeFinished,
+    drawZone,
+    isPlaceZone,
     handleEditingMapClick,
     exitShapeMode,
     changeSelectionMode,

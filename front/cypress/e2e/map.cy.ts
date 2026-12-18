@@ -30,7 +30,6 @@ const selectParcel = () =>
   })
 
 const showPublicBuildingsAndSelectSchool = () => {
-  cy.getBySel("public-buildings-toggle").filter(":visible").should("be.visible").click()
   cy.mapCheckPublicBuildingsLayer(true)
   setMapState({
     selectedPublicBuilding: {
@@ -74,7 +73,10 @@ const expectLayerBelow = (lowerLayerId: string, upperLayerId: string) =>
 describe("Map - Desktop", () => {
   beforeEach(() => {
     cy.visitMap(DESKTOP_VIEWPORT)
-    cy.get("@consoleInfo").should("have.been.calledWith", "cypress: map data osm loaded")
+    cy.get("@consoleInfo").should(
+      "have.been.calledWith",
+      `cypress: map data ${MapStyle.ORTHOPHOTO} loaded`
+    )
     cy.wait(150) // eslint-disable-line cypress/no-unnecessary-waiting
   })
 
@@ -306,12 +308,10 @@ describe("Map - Desktop", () => {
     cy.mapCheckPanoramaxLayer(true)
   })
 
-  it("adds public buildings layer when toggled", () => {
-    cy.getBySel("public-buildings-toggle").filter(":visible").should("be.visible").click()
+  it("always shows the public buildings layer, without a switch or URL parameter", () => {
     cy.mapCheckPublicBuildingsLayer(true)
-
-    cy.getBySel("public-buildings-toggle").filter(":visible").should("be.visible").click()
-    cy.mapCheckPublicBuildingsLayer(false)
+    cy.getBySel("public-buildings-toggle").should("not.exist")
+    cy.location("search").should("eq", "")
   })
 
   it("shows the selected public building card until it is closed", () => {
@@ -335,30 +335,6 @@ describe("Map - Desktop", () => {
     cy.get(".select-option-label").contains(DataTypeToLabel[DataType.VULNERABILITY]).click()
     cy.mapCheckPublicBuildingsLayer(true)
     cy.getBySel("public-building-info").should("be.visible")
-  })
-
-  it("clears the selected public building when its category is unchecked", () => {
-    showPublicBuildingsAndSelectSchool()
-    cy.getBySel("public-building-info").should("be.visible")
-
-    cy.getBySel("public-buildings-categories-toggle").filter(":visible").click()
-    cy.get('[data-cy="public-buildings-category-enseignement"] input').uncheck()
-    cy.getBySel("public-building-info").should("not.exist")
-  })
-
-  it("writes the filtered public building categories in the URL", () => {
-    cy.getBySel("public-buildings-toggle").filter(":visible").should("be.visible").click()
-    cy.mapCheckPublicBuildingsLayer(true)
-
-    cy.getBySel("public-buildings-categories-toggle").filter(":visible").click()
-    cy.get('[data-cy="public-buildings-category-enseignement"] input').uncheck()
-    cy.location("search").should(
-      "eq",
-      `?layers=${OverlayLayer.PUBLIC_BUILDINGS}&buildings=petite_enfance,sante,administratif,culture`
-    )
-
-    cy.get('[data-cy="public-buildings-category-enseignement"] input').check()
-    cy.location("search").should("eq", `?layers=${OverlayLayer.PUBLIC_BUILDINGS}`)
   })
 
   it("writes the basemap and the overlay layers in the URL", () => {
@@ -458,7 +434,10 @@ describe("Map - Shared link", () => {
 describe("Map - Mobile", () => {
   beforeEach(() => {
     cy.visitMap(MOBILE_VIEWPORT)
-    cy.get("@consoleInfo").should("have.been.calledWith", "cypress: map data osm loaded")
+    cy.get("@consoleInfo").should(
+      "have.been.calledWith",
+      `cypress: map data ${MapStyle.ORTHOPHOTO} loaded`
+    )
     cy.wait(150) // eslint-disable-line cypress/no-unnecessary-waiting
   })
 
@@ -576,7 +555,10 @@ describe("Geocoder", () => {
   beforeEach(() => {
     LocalStorageHandler.setItem("hasVisitedBefore", true)
     cy.visit("/plantability/13/45.07126/5.55430")
-    cy.get("@consoleInfo").should("have.been.calledWith", "cypress: map data osm loaded")
+    cy.get("@consoleInfo").should(
+      "have.been.calledWith",
+      `cypress: map data ${MapStyle.ORTHOPHOTO} loaded`
+    )
     cy.wait(150) // eslint-disable-line cypress/no-unnecessary-waiting
   })
 
@@ -594,7 +576,10 @@ describe("Map - Biosphere functional integrity", () => {
   beforeEach(() => {
     LocalStorageHandler.setItem("hasVisitedBefore", true)
     cy.visit(`/${DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY}/13/45.07126/5.55430`)
-    cy.get("@consoleInfo").should("have.been.calledWith", "cypress: map data osm loaded")
+    cy.get("@consoleInfo").should(
+      "have.been.calledWith",
+      `cypress: map data ${MapStyle.ORTHOPHOTO} loaded`
+    )
     cy.wait(150) // eslint-disable-line cypress/no-unnecessary-waiting
   })
 

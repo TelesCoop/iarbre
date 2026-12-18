@@ -2,16 +2,13 @@
 import { useMapStore } from "@/stores/map"
 import {
   ALL_NETWORKS,
-  ALL_PUBLIC_BUILDING_CATEGORIES,
   NETWORKS_ACCURACY_WARNING,
   NETWORKS_ATTRIBUTION_SOURCES,
-  NetworkToLabel,
-  PublicBuildingCategoryToLabel
+  NetworkToLabel
 } from "@/utils/enum"
-import { NETWORK_COLORS, NETWORKS_MIN_ZOOM, PUBLIC_BUILDING_COLORS } from "@/utils/mapLayers"
+import { NETWORK_COLORS, NETWORKS_MIN_ZOOM } from "@/utils/mapLayers"
 import { PANORAMAX_ACTIVATION_ZOOM, PANORAMAX_SEQUENCES_MIN_ZOOM } from "@/utils/panoramax"
 import MapLayerFilterToggle from "@/components/map/MapLayerFilterToggle.vue"
-import IconPublicBuilding from "@/components/icons/IconPublicBuilding.vue"
 import IconNetwork from "@/components/icons/IconNetwork.vue"
 import IconWarning from "@/components/icons/IconWarning.vue"
 import IconBuilding from "@/components/icons/IconBuilding.vue"
@@ -20,12 +17,6 @@ import IconBoundary from "@/components/icons/IconBoundary.vue"
 import IconPanoramax from "@/components/icons/IconPanoramax.vue"
 
 const mapStore = useMapStore()
-
-const publicBuildingOptions = ALL_PUBLIC_BUILDING_CATEGORIES.map((category) => ({
-  value: category,
-  label: PublicBuildingCategoryToLabel[category],
-  color: PUBLIC_BUILDING_COLORS[category]
-}))
 
 const networkOptions = ALL_NETWORKS.map((network) => ({
   value: network,
@@ -74,20 +65,6 @@ const networkOptions = ALL_NETWORKS.map((network) => ({
     >
       <template #icon>
         <IconPanoramax class="layer-chip__icon" :size="14" />
-      </template>
-    </MapLayerFilterToggle>
-    <MapLayerFilterToggle
-      :active="mapStore.showPublicBuildingsLayer"
-      :options="publicBuildingOptions"
-      :selected="mapStore.selectedPublicBuildingCategories"
-      label="Bâtiments publics"
-      name="public-buildings"
-      options-label="catégories de bâtiments publics"
-      @toggle="mapStore.togglePublicBuildingsLayer()"
-      @toggle-option="mapStore.togglePublicBuildingCategory"
-    >
-      <template #icon>
-        <IconPublicBuilding class="layer-chip__icon" :size="14" />
       </template>
     </MapLayerFilterToggle>
     <MapLayerFilterToggle

@@ -7,14 +7,12 @@ describe("MapLayerToggles", () => {
     cy.mount(MapLayerToggles)
   })
 
-  it("should render the six layer toggle buttons", () => {
+  it("should render the five layer toggle buttons", () => {
     cy.get('[data-cy="qpv-toggle"]').should("be.visible").and("contain.text", "QPV")
     cy.get('[data-cy="cadastre-toggle"]').should("be.visible").and("contain.text", "Cadastre")
     cy.get('[data-cy="boundary-toggle"]').should("be.visible").and("contain.text", "Communes")
     cy.get('[data-cy="panoramax-toggle"]').should("be.visible").and("contain.text", "Panoramax")
-    cy.get('[data-cy="public-buildings-toggle"]')
-      .should("be.visible")
-      .and("contain.text", "Bâtiments publics")
+    cy.get('[data-cy="public-buildings-toggle"]').should("not.exist")
     cy.get('[data-cy="networks-toggle"]').should("be.visible").and("contain.text", "Réseaux")
   })
 
@@ -23,7 +21,6 @@ describe("MapLayerToggles", () => {
     cy.get('[data-cy="cadastre-toggle"]').should("not.have.class", "active")
     cy.get('[data-cy="boundary-toggle"]').should("not.have.class", "active")
     cy.get('[data-cy="panoramax-toggle"]').parent().should("not.have.class", "active")
-    cy.get('[data-cy="public-buildings-toggle"]').parent().should("not.have.class", "active")
     cy.get('[data-cy="networks-toggle"]').parent().should("not.have.class", "active")
   })
 
@@ -70,43 +67,6 @@ describe("MapLayerToggles", () => {
       expect(store.showPanoramaxLayer).to.equal(true)
     })
     cy.get('[data-cy="panoramax-toggle"]').parent().should("have.class", "active")
-  })
-
-  it("should toggle the public buildings layer when its chip is clicked", () => {
-    cy.get('[data-cy="public-buildings-toggle"]').click()
-
-    cy.window().then(() => {
-      const store = useMapStore()
-      expect(store.showPublicBuildingsLayer).to.equal(true)
-    })
-    cy.get('[data-cy="public-buildings-toggle"]').parent().should("have.class", "active")
-  })
-
-  it("should filter public building categories from the caret popover", () => {
-    cy.get("[data-cy-root]").invoke("css", "padding-top", "300px")
-    cy.get('[data-cy="public-buildings-categories"]').should("not.exist")
-    cy.get('[data-cy="public-buildings-categories-toggle"]')
-      .click()
-      .should("have.attr", "aria-expanded", "true")
-    cy.get('[data-cy="public-buildings-categories"] input')
-      .should("have.length", 5)
-      .and("be.checked")
-
-    cy.get('[data-cy="public-buildings-category-sante"] input').uncheck()
-
-    cy.get('[data-cy="public-buildings-categories"] input:checked').should("have.length", 4)
-    cy.window().then(() => {
-      const store = useMapStore()
-      expect(store.selectedPublicBuildingCategories).to.deep.equal([
-        "enseignement",
-        "petite_enfance",
-        "administratif",
-        "culture"
-      ])
-    })
-
-    cy.get('[data-cy="public-buildings-category-sante"] input').type("{esc}")
-    cy.get('[data-cy="public-buildings-categories"]').should("not.exist")
   })
 
   it("should toggle the networks layer and its popover when its chip is clicked", () => {

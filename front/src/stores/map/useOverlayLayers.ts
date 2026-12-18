@@ -1,15 +1,11 @@
 import { computed } from "vue"
 import type { Ref } from "vue"
 import type { Map } from "maplibre-gl"
-import {
-  ALL_NETWORKS,
-  ALL_PUBLIC_BUILDING_CATEGORIES,
-  OverlayLayer,
-  type SelectionMode
-} from "@/utils/enum"
+import { ALL_NETWORKS, ALL_PUBLIC_BUILDING_CATEGORIES, OverlayLayer } from "@/utils/enum"
 import { NETWORKS_MIN_ZOOM } from "@/utils/mapLayers"
 import { PANORAMAX_ACTIVATION_ZOOM } from "@/utils/panoramax"
 import type { MapDisplayState } from "@/types/map"
+import type { PublicBuildingProperties } from "@/services/publicBuildingService"
 import { PUBLIC_BUILDINGS_FILL_LAYER, PUBLIC_BUILDINGS_POINT_LAYER } from "@/utils/mapIds"
 import type { Overlay } from "./overlays/defineOverlay"
 import { useBoundaryOverlay, useQPVOverlay } from "./overlays/casedLines"
@@ -18,16 +14,26 @@ import { usePublicBuildingsOverlay } from "./overlays/publicBuildings"
 import { useNetworksOverlay } from "./overlays/networks"
 import { usePanoramaxOverlay } from "./overlays/panoramax"
 
+/** Shown on every map and kept out of the URL: the culture showcase has no switch for them. */
+const ALWAYS_VISIBLE_OVERLAYS = [OverlayLayer.PUBLIC_BUILDINGS]
+
 /** Overlay layers drawn on top of the data layer, shared by every map instance. */
-export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<SelectionMode>) => {
+export const useOverlayLayers = (
+  mapInstances: () => Map[],
+  canSelectPublicBuilding: Ref<boolean>,
+  onPublicBuildingSelected: (building: PublicBuildingProperties) => void
+) => {
   const qpv = useQPVOverlay()
   const boundary = useBoundaryOverlay()
   const networks = useNetworksOverlay(mapInstances)
   const panoramax = usePanoramaxOverlay(mapInstances)
   const publicBuildings = usePublicBuildingsOverlay({
     mapInstances,
-    selectionMode,
-    onBuildingSelected: () => cadastre.clearCadastreSelection()
+    canSelect: canSelectPublicBuilding,
+    onBuildingSelected: (building) => {
+      cadastre.clearCadastreSelection()
+      onPublicBuildingSelected(building)
+    }
   })
   const cadastre = useCadastreOverlay({
     mapInstances,
@@ -45,7 +51,9 @@ export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<S
   }
 
   const visibleOverlayLayers = computed(() =>
-    Object.values(OverlayLayer).filter((layer) => overlays[layer].isVisible.value)
+    Object.values(OverlayLayer).filter(
+      (layer) => overlays[layer].isVisible.value && !ALWAYS_VISIBLE_OVERLAYS.includes(layer)
+    )
   )
 
   const toggleOverlayLayer = async (layer: OverlayLayer) => {
@@ -80,7 +88,8 @@ export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<S
     networks: shownNetworks
   }: MapDisplayState) => {
     Object.values(OverlayLayer).forEach((layer) => {
-      overlays[layer].isVisible.value = overlayLayers.includes(layer)
+      overlays[layer].isVisible.value =
+        overlayLayers.includes(layer) || ALWAYS_VISIBLE_OVERLAYS.includes(layer)
     })
     publicBuildings.selectedPublicBuildingCategories.value =
       publicBuildingCategories ?? ALL_PUBLIC_BUILDING_CATEGORIES
@@ -137,6 +146,8 @@ export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<S
     selectedPublicBuildingCategories: publicBuildings.selectedPublicBuildingCategories,
     togglePublicBuildingCategory: publicBuildings.togglePublicBuildingCategory,
     selectedPublicBuilding: publicBuildings.selectedPublicBuilding,
+    selectPublicBuilding: publicBuildings.selectPublicBuilding,
+    fetchPublicBuildings: publicBuildings.fetchPublicBuildings,
     clearPublicBuildingSelection: publicBuildings.clearPublicBuildingSelection,
     showNetworksLayer: networks.overlay.isVisible,
     toggleNetworksLayer,
