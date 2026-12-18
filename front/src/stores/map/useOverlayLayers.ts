@@ -143,6 +143,8 @@ export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<S
     selectedPublicBuildingCategories: publicBuildings.selectedPublicBuildingCategories,
     togglePublicBuildingCategory: publicBuildings.togglePublicBuildingCategory,
     selectedPublicBuilding: publicBuildings.selectedPublicBuilding,
+    selectPublicBuilding: publicBuildings.selectPublicBuilding,
+    fetchPublicBuildings: publicBuildings.fetchPublicBuildings,
     clearPublicBuildingSelection: publicBuildings.clearPublicBuildingSelection,
     showNetworksLayer: networks.overlay.isVisible,
     toggleNetworksLayer,

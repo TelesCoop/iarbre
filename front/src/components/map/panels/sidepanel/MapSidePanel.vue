@@ -1,13 +1,24 @@
 <template>
   <!-- Desktop sidepanel -->
-  <div :class="['map-sidepanel', { 'is-hidden': !isSidePanelVisible }]" data-cy="map-side-panel">
+  <div
+    ref="desktopPanel"
+    :class="['map-sidepanel', { 'is-hidden': !isSidePanelVisible }]"
+    data-cy="map-side-panel"
+  >
     <MapSidePanelHeader class="flex-shrink-0" data-cy="map-side-panel-header" />
     <div
       class="px-4 w-full flex-1 min-h-0 flex flex-col overflow-hidden"
       data-cy="map-side-panel-content"
     >
-      <MapLayerSwitcher class="w-full" data-cy="map-layer-switcher" />
-      <MapContextData class="w-full flex-1 min-h-0 overflow-hidden" data-cy="map-context-data" />
+      <MapCulturePlacesList
+        v-if="appStore.culturePlacesListVisible"
+        class="w-full flex-1"
+        @select="focusPlace"
+      />
+      <template v-else>
+        <MapLayerSwitcher class="w-full" data-cy="map-layer-switcher" />
+        <MapContextData class="w-full flex-1 min-h-0 overflow-hidden" data-cy="map-context-data" />
+      </template>
     </div>
     <div class="sidebar-footer" data-cy="map-side-panel-footer">
       <div class="w-full" data-cy="map-side-panel-download">
@@ -31,7 +42,12 @@
 
     <div class="mobile-panel-content">
       <div class="mobile-panel-scroll">
-        <MapContextData class="w-full" />
+        <MapCulturePlacesList
+          v-if="appStore.culturePlacesListVisible"
+          class="w-full"
+          @select="focusPlace"
+        />
+        <MapContextData v-else class="w-full" />
       </div>
     </div>
   </div>
@@ -41,16 +57,46 @@
 import { ref, watch, computed } from "vue"
 import { useMapStore } from "@/stores/map"
 import { useAppStore } from "@/stores/app"
+import type { PublicBuildingProperties } from "@/services/publicBuildingService"
+import { geometryBounds } from "@/utils/geo"
+
+const PLACE_FOCUS_PADDING_PX = 80
+const PLACE_FOCUS_MAX_ZOOM = 17
 
 const mapStore = useMapStore()
 const appStore = useAppStore()
 
 const isSidePanelVisible = computed(() => appStore.sidePanelVisible)
 const isPanelOpen = ref(false)
+const desktopPanel = ref<HTMLElement | null>(null)
 
 const togglePanel = () => {
   isPanelOpen.value = !isPanelOpen.value
 }
+
+/** Frame the place in the part of the map left visible by the desktop panel. */
+const focusPlace = (place: GeoJSON.Feature<GeoJSON.Geometry, PublicBuildingProperties>) => {
+  mapStore.selectPublicBuilding(place)
+  isPanelOpen.value = false
+  const map = mapStore.getMapInstance("default")
+  if (!map || place.geometry.type === "GeometryCollection") return
+  const panelRight = desktopPanel.value?.getBoundingClientRect().right ?? 0
+  const mapLeft = map.getContainer().getBoundingClientRect().left
+  map.fitBounds(geometryBounds(place.geometry), {
+    maxZoom: PLACE_FOCUS_MAX_ZOOM,
+    padding: {
+      top: PLACE_FOCUS_PADDING_PX,
+      bottom: PLACE_FOCUS_PADDING_PX,
+      right: PLACE_FOCUS_PADDING_PX,
+      left: Math.max(0, panelRight - mapLeft) + PLACE_FOCUS_PADDING_PX
+    }
+  })
+}
+
+watch(
+  () => appStore.culturePlacesListVisible,
+  (visible) => (isPanelOpen.value = visible)
+)
 
 // Open panel automatically when context data is set
 watch(

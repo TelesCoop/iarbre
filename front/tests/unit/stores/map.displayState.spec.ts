@@ -3,7 +3,10 @@ import { setActivePinia, createPinia } from "pinia"
 import type { PanoramaxPicture } from "maplibre-gl-panoramax"
 import { useMapStore } from "@/stores/map"
 import { getQPVData } from "@/services/qpvService"
-import { getPublicBuildingsData } from "@/services/publicBuildingService"
+import {
+  getPublicBuildingsData,
+  type PublicBuildingProperties
+} from "@/services/publicBuildingService"
 import {
   DataType,
   MapStyle,
@@ -147,12 +150,20 @@ describe("map store display state", () => {
     })
   })
 
-  it("fetches the public buildings once when the layer is shown again", async () => {
+  it("shows the public buildings from the start, without listing them in the URL state", () => {
+    const store = useMapStore()
+    store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+
+    expect(store.showPublicBuildingsLayer).toBe(true)
+    expect(store.visibleOverlayLayers).toEqual([])
+  })
+
+  it("fetches the public buildings once for the map and the culture places list", async () => {
     vi.mocked(getPublicBuildingsData).mockResolvedValue({ type: "FeatureCollection", features: [] })
     const store = useMapStore()
     store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
 
-    await store.togglePublicBuildingsLayer()
+    await store.fetchPublicBuildings()
     await store.togglePublicBuildingsLayer()
     await store.togglePublicBuildingsLayer()
 
@@ -165,12 +176,6 @@ describe("map store display state", () => {
       createdMaps[0].layerHandlers["click:cadastre-fill"]({
         point: { x: 0, y: 0 },
         features: [{ properties: { parcel_id: parcelId, section: "AB", numero: "12" } }]
-      })
-
-    const clickPublicBuilding = () =>
-      createdMaps[0].layerHandlers["click:public-buildings-fill"]({
-        point: { x: 0, y: 0 },
-        features: [{ id: 7, properties: { category: PublicBuildingCategory.SANTE } }]
       })
 
     beforeEach(() => {
@@ -213,10 +218,12 @@ describe("map store display state", () => {
       const store = useMapStore()
       store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
       await store.toggleCadastreLayer()
-      await store.togglePublicBuildingsLayer()
 
       clickParcel("P1")
-      clickPublicBuilding()
+      store.selectPublicBuilding({
+        id: 7,
+        properties: { category: PublicBuildingCategory.SANTE } as PublicBuildingProperties
+      })
       expect(store.selectedPublicBuilding?.id).toBe(7)
       expect(store.selectedCadastreParcel).toBeNull()
 

@@ -31,6 +31,8 @@ const publicBuildingColor = [
   PUBLIC_BUILDING_COLORS[PublicBuildingCategory.ADMINISTRATIF]
 ] as unknown as ExpressionSpecification
 
+type PublicBuildingFeature = GeoJSON.Feature<GeoJSON.Geometry, PublicBuildingProperties>
+
 interface PublicBuildingsOverlayOptions {
   mapInstances: () => Map[]
   selectionMode: Ref<SelectionMode>
@@ -46,6 +48,14 @@ export const usePublicBuildingsOverlay = ({
     ALL_PUBLIC_BUILDING_CATEGORIES
   )
   const selectedPublicBuilding = ref<(PublicBuildingProperties & { id: number }) | null>(null)
+
+  const selectPublicBuilding = (feature: {
+    id?: string | number
+    properties: PublicBuildingProperties
+  }) => {
+    onBuildingSelected()
+    selectedPublicBuilding.value = { id: feature.id as number, ...feature.properties }
+  }
 
   const applyPublicBuildingFilters = (map: Map) => {
     if (!map.getLayer(FILL_LAYER)) return
@@ -132,12 +142,7 @@ export const usePublicBuildingsOverlay = ({
     onClick: (_map, e) => {
       if (selectionMode.value !== SelectionMode.POINT) return
       const feature = e.features?.[0]
-      if (!feature) return
-      onBuildingSelected()
-      selectedPublicBuilding.value = {
-        id: feature.id as number,
-        ...(feature.properties as PublicBuildingProperties)
-      }
+      if (feature) selectPublicBuilding(feature as typeof feature & PublicBuildingFeature)
     },
     onAdded: (map) => {
       applyPublicBuildingFilters(map)
@@ -169,6 +174,8 @@ export const usePublicBuildingsOverlay = ({
     overlay,
     selectedPublicBuildingCategories,
     selectedPublicBuilding,
+    selectPublicBuilding,
+    fetchPublicBuildings,
     clearPublicBuildingSelection,
     togglePublicBuildingCategory
   }

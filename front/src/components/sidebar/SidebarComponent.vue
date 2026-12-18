@@ -5,6 +5,7 @@ import { useApiPost } from "@/api"
 import FeedbackPopin from "@/components/FeedbackPopin.vue"
 import WelcomeMessage from "@/components/WelcomeMessage.vue"
 import IconChevron from "@/components/icons/IconChevron.vue"
+import IconPublicBuilding from "@/components/icons/IconPublicBuilding.vue"
 import type { Feedback } from "@/types/map"
 import { useToast } from "@/composables/useToast"
 import { useMapRoute } from "@/composables/useMapRoute"
@@ -18,6 +19,7 @@ const toast = useToast()
 const mapRoute = useMapRoute()
 
 const isDashboard = computed(() => route.name === "dashboard")
+const isCulturePlaces = computed(() => !isDashboard.value && appStore.culturePlacesListVisible)
 
 const handleContactClick = () => {
   appStore.feedbackVisible = true
@@ -32,7 +34,14 @@ const handleGithubClick = () => {
 }
 
 const handleMapClick = () => {
+  appStore.culturePlacesListVisible = false
   router.push(mapRoute.value)
+}
+
+const handleCulturePlacesClick = () => {
+  appStore.culturePlacesListVisible = true
+  appStore.sidePanelVisible = true
+  if (isDashboard.value) router.push(mapRoute.value)
 }
 
 const handleDashboardClick = () => {
@@ -213,7 +222,7 @@ const sendFeedbackToAPI = async (data: Feedback) => {
 
     <nav class="sidebar-nav">
       <button
-        :class="['sidebar-nav-button', { active: !isDashboard }]"
+        :class="['sidebar-nav-button', { active: !isDashboard && !isCulturePlaces }]"
         aria-label="Carte"
         @click="handleMapClick"
       >
@@ -260,6 +269,15 @@ const sendFeedbackToAPI = async (data: Feedback) => {
           />
         </svg>
         <span class="sidebar-nav-label">Tableau<br />de bord</span>
+      </button>
+      <button
+        :class="['sidebar-nav-button', { active: isCulturePlaces }]"
+        aria-label="Lieux culturels"
+        data-cy="culture-places-button"
+        @click="handleCulturePlacesClick"
+      >
+        <IconPublicBuilding :size="20" />
+        <span class="sidebar-nav-label">Lieux<br />culturels</span>
       </button>
     </nav>
 
@@ -495,7 +513,10 @@ const sendFeedbackToAPI = async (data: Feedback) => {
 
     <div class="mobile-bar-icons">
       <button
-        :class="['mobile-bar-button', { 'mobile-bar-button-active': !isDashboard }]"
+        :class="[
+          'mobile-bar-button',
+          { 'mobile-bar-button-active': !isDashboard && !isCulturePlaces }
+        ]"
         aria-label="Carte"
         @click="handleMapClick"
       >
@@ -540,6 +561,14 @@ const sendFeedbackToAPI = async (data: Feedback) => {
             stroke-width="2"
           />
         </svg>
+      </button>
+      <button
+        :class="['mobile-bar-button', { 'mobile-bar-button-active': isCulturePlaces }]"
+        aria-label="Lieux culturels"
+        data-cy="culture-places-button-mobile"
+        @click="handleCulturePlacesClick"
+      >
+        <IconPublicBuilding :size="20" />
       </button>
 
       <button aria-label="Contact" class="mobile-bar-button" @click="handleContactClick">
