@@ -6,6 +6,7 @@ import {
 } from "@/services/publicBuildingService"
 import { ALL_PUBLIC_BUILDING_CATEGORIES, PublicBuildingCategory } from "@/utils/enum"
 import {
+  PUBLIC_BUILDING_BORDER_COLOR,
   PUBLIC_BUILDING_BORDER_WIDTH,
   PUBLIC_BUILDING_CIRCLE_RADIUS,
   PUBLIC_BUILDING_CIRCLE_STROKE_COLOR,
@@ -121,7 +122,7 @@ export const usePublicBuildingsOverlay = ({
         type: "line",
         source: SOURCE_ID,
         paint: {
-          "line-color": publicBuildingColor,
+          "line-color": PUBLIC_BUILDING_BORDER_COLOR,
           "line-width": PUBLIC_BUILDING_BORDER_WIDTH
         }
       },
