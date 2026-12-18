@@ -2,10 +2,8 @@ import logging
 import os
 import random
 import itertools
-from pathlib import Path
 
 import numpy as np
-from django.conf import settings
 from django.contrib.gis.geos import GEOSGeometry
 from django.core.management.base import BaseCommand
 from rasterio.crs import CRS
@@ -14,8 +12,14 @@ from shapely.geometry.polygon import Polygon
 
 import rasterio
 
-from api.constants import PET_RASTERS, SHADOW_RASTER
-from api.utils.mvt_generator import MVTGenerator
+from api.constants import (
+    HOURLY_RASTER_HOURS,
+    PET_RASTERS,
+    SHADOW_RASTER,
+    wms_raster_root,
+)
+from api.services.mvt import MVTGenerator
+from api.services.rasters import vegetation_height_raster
 from iarbre_data.management.commands.c01_insert_cities_and_iris import (
     Command as InsertIrisCommand,
 )
@@ -317,9 +321,7 @@ class Command(BaseCommand):
             dst.write(data)
 
     def _create_test_raster(self):
-        raster_path = os.path.join(
-            settings.MEDIA_ROOT, "rasters/WMS", "vegestrate_02_2023_elevation.tif"
-        )
+        raster_path = vegetation_height_raster()
         if os.path.exists(raster_path):
             self.stdout.write("Vegetation test raster already exists")
             return
@@ -334,11 +336,11 @@ class Command(BaseCommand):
             SHADOW_RASTER: (np.float32(0.03), None),
         }
         for name, (value, nodata) in rasters.items():
-            raster_path = Path(settings.MEDIA_ROOT) / "rasters/WMS" / f"{name}.tif"
+            raster_path = wms_raster_root() / f"{name}.tif"
             if raster_path.exists():
                 self.stdout.write(f"{name} test raster already exists")
                 continue
-            self._write_test_raster(raster_path, np.full((25, 10, 10), value), nodata)
+            self._write_test_raster(raster_path, np.full((len(HOURLY_RASTER_HOURS), 10, 10), value), nodata)
             list(split_hours(raster_path))
             self.stdout.write(self.style.SUCCESS(f"> {name} test raster created"))
 

@@ -20,11 +20,11 @@ from typing import Any, Callable
 import numpy as np
 import rasterio
 from django.apps import apps
-from django.conf import settings
 from django.contrib.gis.db.models import Union
 from django.core.management import BaseCommand, call_command
 from rasterio.features import rasterize
 
+from api.constants import wms_raster_root
 from iarbre_data.models import City
 from iarbre_data.utils.calque_config import CALQUE_REGISTRY, CalqueConfig
 from iarbre_data.utils.database import load_geodataframe_from_db
@@ -32,7 +32,6 @@ from iarbre_data.utils.rgb_raster import write_rgba
 
 logger = logging.getLogger(__name__)
 
-RASTERS_DIR = Path(settings.MEDIA_ROOT) / "rasters/WMS"
 TRANSPARENT = (0, 0, 0, 0)
 
 
@@ -42,7 +41,7 @@ def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
 
 
 def _reference_grid() -> dict:
-    with rasterio.open(RASTERS_DIR / "plantability.tif") as src:
+    with rasterio.open(wms_raster_root() / "plantability.tif") as src:
         return {
             "crs": src.crs,
             "transform": src.transform,
@@ -177,7 +176,7 @@ def _palette_mapper(palette: dict[int, str]) -> Callable[[np.ndarray], np.ndarra
 
 def _process_calque(name: str, config: CalqueConfig, ref: dict, union) -> Path:
     if config.tif_path:
-        path = RASTERS_DIR / config.tif_path
+        path = wms_raster_root() / config.tif_path
         if not path.exists():
             raise ValueError(f"Raster not found: {path}")
         if config.palette:
@@ -191,7 +190,7 @@ def _process_calque(name: str, config: CalqueConfig, ref: dict, union) -> Path:
     array = _rasterize_field(
         qs, config.field, config.dtype, config.nodata, ref, config.value_transform
     )
-    path = RASTERS_DIR / f"{name}.tif"
+    path = wms_raster_root() / f"{name}.tif"
     _write_geotiff(array, path, config.dtype, config.nodata, ref)
 
     if config.palette:
@@ -199,14 +198,14 @@ def _process_calque(name: str, config: CalqueConfig, ref: dict, union) -> Path:
         if config.export_colors:
             _write_rgb(
                 path,
-                RASTERS_DIR / f"{name}_colors.tif",
+                wms_raster_root() / f"{name}_colors.tif",
                 config.nodata,
                 _palette_mapper(config.palette),
             )
     elif config.stops and config.export_colors:
         _write_rgb(
             path,
-            RASTERS_DIR / f"{name}_colors.tif",
+            wms_raster_root() / f"{name}_colors.tif",
             config.nodata,
             _interp_mapper(config.stops),
         )

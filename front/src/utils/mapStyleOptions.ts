@@ -1,7 +1,7 @@
 import type { StyleSpecification } from "maplibre-gl"
 import { MapStyle } from "@/utils/enum"
 import mapStyles from "@/map/map-style.json"
-import { getFullBaseApiUrl } from "@/api"
+import { getAppApiUrl, getPublicApiUrl } from "@/api"
 
 export interface MapStyleSource {
   provider: string
@@ -99,7 +99,8 @@ export const applyMapStyleAttributions = <T extends { sources?: Record<string, a
 export const loadMapStyle = (style: MapStyle): StyleSpecification => {
   const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
   const rawStyle = JSON.stringify(mapStyles[style])
-    .replace("{API_BASE_URL}", getFullBaseApiUrl())
+    .replace(/\{API_BASE_URL\}/g, getPublicApiUrl())
+    .replace(/\{APP_API_URL\}/g, getAppApiUrl())
     .replace(/\?key=\{CARTO_API_KEY\}/g, cartoApiKey ? `?key=${cartoApiKey}` : "")
   return applyMapStyleAttributions(JSON.parse(rawStyle)) as StyleSpecification
 }

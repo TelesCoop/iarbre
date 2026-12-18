@@ -1,6 +1,6 @@
 import { ref } from "vue"
 import type { ExpressionSpecification, Map } from "maplibre-gl"
-import { getFullBaseApiUrl } from "@/api"
+import { getPublicApiUrl } from "@/api"
 import { MAX_ZOOM } from "@/utils/constants"
 import { ALL_NETWORKS, Network } from "@/utils/enum"
 import { NETWORK_COLORS, NETWORK_FILL_OPACITY, NETWORKS_MIN_ZOOM } from "@/utils/mapLayers"
@@ -23,7 +23,7 @@ export const useNetworksOverlay = (mapInstances: () => Map[]) => {
     sourceId: SOURCE_ID,
     source: () => ({
       type: "vector",
-      tiles: [`${getFullBaseApiUrl()}/tiles/networks/{z}/{x}/{y}.mvt`],
+      tiles: [`${getPublicApiUrl()}/tiles/networks/{z}/{x}/{y}.mvt`],
       minzoom: NETWORKS_MIN_ZOOM,
       maxzoom: MAX_ZOOM - 1
     }),
