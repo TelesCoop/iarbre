@@ -3,7 +3,6 @@ import os
 import numpy as np
 import rasterio
 import shapely
-from django.conf import settings
 from django.contrib.gis.db.models.functions import AsWKB, Transform
 from django.contrib.gis.geos import Polygon as GEOSPolygon
 from django.core.management import BaseCommand
@@ -12,12 +11,10 @@ from rasterio.features import rasterize
 from rasterio.windows import Window
 from tqdm import tqdm
 
+from api.services.rasters import vegetation_height_raster
 from iarbre_data.models import Vegestrate
 from iarbre_data.utils.database import log_progress
 
-RASTER_PATH = os.path.join(
-    settings.MEDIA_ROOT, "rasters/WMS", "vegestrate_02_2023_elevation.tif"
-)
 # shortcut: 256 = one block row, peak RAM ~0.7GB on the 147500px-wide raster; raise via --strip-height if RAM allows
 STRIP_HEIGHT = 256
 BATCH_SIZE = 20000
@@ -32,7 +29,7 @@ def clip_or_keep(geoms, *rect):
         return np.array([clip_or_keep(g, *rect) for g in geoms], dtype=object)
 
 
-def compute_median_heights(raster_path: str, strip_height: int) -> dict[int, float]:
+def compute_median_heights(raster_path: str | os.PathLike, strip_height: int) -> dict[int, float]:
     medians: dict[int, float] = {}
     pending: dict[int, list[np.ndarray]] = {}
 
@@ -112,7 +109,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         log_progress("Computing median height per Vegestrate polygon from raster")
-        medians = compute_median_heights(RASTER_PATH, options["strip_height"])
+        medians = compute_median_heights(vegetation_height_raster(), options["strip_height"])
         total = Vegestrate.objects.count()
         uncovered = total - len(medians)
         log_progress(f"Saving median_height for {len(medians)} polygons")

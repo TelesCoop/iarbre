@@ -6,11 +6,12 @@ from pathlib import Path
 import mercantile
 import numpy as np
 import rasterio
-from django.conf import settings
 from PIL import Image
 from pyproj import Transformer
 from rasterio.warp import Resampling
 from rasterio.windows import from_bounds
+
+from api.constants import wms_raster_root
 
 TILE_SIZE = 256
 
@@ -18,12 +19,11 @@ TILE_SIZE = 256
 # by the front-end color ramp (any value below 0).
 NODATA_HEIGHT = -1.0
 
-WMS_RASTER_DIR = Path("rasters/WMS")
 VEGETATION_HEIGHT_RASTER = "vegestrate_02_2023_elevation.tif"
 
 
 def vegetation_height_raster() -> Path:
-    return Path(settings.MEDIA_ROOT) / WMS_RASTER_DIR / VEGETATION_HEIGHT_RASTER
+    return wms_raster_root() / VEGETATION_HEIGHT_RASTER
 
 
 def read_tile(

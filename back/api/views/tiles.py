@@ -6,7 +6,6 @@ from pathlib import Path
 import mercantile
 import numpy as np
 import requests
-from django.conf import settings
 from django.http import Http404, HttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
@@ -31,12 +30,12 @@ from api.constants import (
     PET_RASTERS,
     SHADOW_RASTER,
     GeoLevel,
+    wms_raster_root,
 )
 from api.schema import NOT_FOUND_RESPONSE, TAG_MAP_LAYERS, binary_response
 from api.services.mvt import MVTGeneratorWorker
 from api.services.rasters import (
     TILE_SIZE,
-    WMS_RASTER_DIR,
     colorize,
     empty_png,
     encode_terrarium,
@@ -259,11 +258,7 @@ class HourlyRasterTileView(RasterTileView):
 
     def raster_path(self, request) -> Path:
         hour = _int_param(request, "hour", HOURLY_RASTER_HOURS)
-        source = (
-            Path(settings.MEDIA_ROOT)
-            / WMS_RASTER_DIR
-            / f"{self.raster_name(request)}.tif"
-        )
+        source = wms_raster_root() / f"{self.raster_name(request)}.tif"
         return hour_raster_path(source, hour)
 
     def render(self, data, nodata, request):

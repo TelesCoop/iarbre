@@ -3,12 +3,10 @@
 from pathlib import Path
 
 import rasterio
-from django.conf import settings
 from django.core.cache import cache
 from pyproj import Transformer
 
-WMS_RASTER_DIR = "rasters/WMS"
-
+from api.constants import wms_raster_root
 
 def discover_layers() -> dict:
     """Discover the available WMS layers by globbing ``media/rasters/WMS/*.tif``.
@@ -16,7 +14,7 @@ def discover_layers() -> dict:
     Each ``<name>.tif`` becomes the layer ``iarbre:<name>``. The layer list is
     driven by what is on disk, not by a static registry.
     """
-    wms_root = Path(settings.MEDIA_ROOT) / WMS_RASTER_DIR
+    wms_root = wms_raster_root()
     if not wms_root.is_dir():
         return {}
     return {
