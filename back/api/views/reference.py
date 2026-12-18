@@ -46,7 +46,10 @@ def _geojson_response(queryset, fields) -> Response:
             "`lng,lat` en EPSG:4326."
         ),
     ),
-    retrieve=extend_schema(summary="Une commune par son identifiant interne"),
+    retrieve=extend_schema(
+        summary="Une commune par son identifiant interne",
+        description="Mêmes champs que la liste. `id` est l'identifiant interne, pas le code INSEE.",
+    ),
 )
 @extend_schema(tags=[TAG_REFERENCE])
 class CityView(
@@ -56,7 +59,7 @@ class CityView(
 ):
     """ViewSet to list and retrieve cities with filtering by code.
 
-    Example: GET /api/v1/cities/?code=69123
+    Example: GET /api/v1/cities/?code=69381
     Example: GET /api/v1/cities/?geometry__intersects=4.792,45.756
     """
 
@@ -75,7 +78,10 @@ class CityView(
             "`lng,lat` en EPSG:4326."
         ),
     ),
-    retrieve=extend_schema(summary="Un IRIS par son identifiant interne"),
+    retrieve=extend_schema(
+        summary="Un IRIS par son identifiant interne",
+        description="Mêmes champs que la liste. `id` est l'identifiant interne, pas le code INSEE.",
+    ),
 )
 @extend_schema(tags=[TAG_REFERENCE])
 class IrisView(
@@ -85,7 +91,7 @@ class IrisView(
 ):
     """ViewSet to list and retrieve IRIS with filtering by code.
 
-    Example: GET /api/v1/iris/?code=691230101
+    Example: GET /api/v1/iris/?code=693810101
     Example: GET /api/v1/iris/?geometry__intersects=4.792,45.756
     """
 

@@ -69,8 +69,8 @@ class DashboardView(APIView):
     """Aggregated dashboard data for the metropole, a city, or an IRIS zone.
 
     GET /api/v1/dashboard/                     -> metropole (all cities)
-    GET /api/v1/dashboard/?city_code=69123     -> single city
-    GET /api/v1/dashboard/?iris_code=691230101 -> single IRIS
+    GET /api/v1/dashboard/?city_code=69381     -> single city
+    GET /api/v1/dashboard/?iris_code=693810101 -> single IRIS
     """
 
     @method_decorator(http_cache())
