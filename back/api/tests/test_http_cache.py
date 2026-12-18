@@ -1,5 +1,6 @@
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
 from api.http_cache import BROWSER_TTL, http_cache
 
@@ -31,4 +32,20 @@ class HttpCacheTest(SimpleTestCase):
 
     def test_errors_are_not_cached(self):
         response = _view(status=500)(self.request)
+        self.assertNotIn("X-Accel-Expires", response)
+
+
+class ReferenceViewsCacheTest(TestCase):
+    """nginx has no default TTL: only views marked by ``http_cache`` are cached."""
+
+    def test_city_and_iris_lists_are_marked(self):
+        for name in ("city-list", "iris-list"):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("X-Accel-Expires", response)
+
+    def test_missing_city_is_not_marked(self):
+        response = self.client.get(reverse("city-detail", args=[0]))
+        self.assertEqual(response.status_code, 404)
         self.assertNotIn("X-Accel-Expires", response)

@@ -52,6 +52,8 @@ def _geojson_response(queryset, fields) -> Response:
     ),
 )
 @extend_schema(tags=[TAG_REFERENCE])
+@method_decorator(http_cache(), name="list")
+@method_decorator(http_cache(), name="retrieve")
 class CityView(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -84,6 +86,8 @@ class CityView(
     ),
 )
 @extend_schema(tags=[TAG_REFERENCE])
+@method_decorator(http_cache(), name="list")
+@method_decorator(http_cache(), name="retrieve")
 class IrisView(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
