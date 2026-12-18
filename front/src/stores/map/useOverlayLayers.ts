@@ -18,6 +18,9 @@ import { usePublicBuildingsOverlay } from "./overlays/publicBuildings"
 import { useNetworksOverlay } from "./overlays/networks"
 import { usePanoramaxOverlay } from "./overlays/panoramax"
 
+/** Shown on every map and kept out of the URL: the culture showcase has no switch for them. */
+const ALWAYS_VISIBLE_OVERLAYS = [OverlayLayer.PUBLIC_BUILDINGS]
+
 /** Overlay layers drawn on top of the data layer, shared by every map instance. */
 export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<SelectionMode>) => {
   const qpv = useQPVOverlay()
@@ -45,7 +48,9 @@ export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<S
   }
 
   const visibleOverlayLayers = computed(() =>
-    Object.values(OverlayLayer).filter((layer) => overlays[layer].isVisible.value)
+    Object.values(OverlayLayer).filter(
+      (layer) => overlays[layer].isVisible.value && !ALWAYS_VISIBLE_OVERLAYS.includes(layer)
+    )
   )
 
   const toggleOverlayLayer = async (layer: OverlayLayer) => {
@@ -80,7 +85,8 @@ export const useOverlayLayers = (mapInstances: () => Map[], selectionMode: Ref<S
     networks: shownNetworks
   }: MapDisplayState) => {
     Object.values(OverlayLayer).forEach((layer) => {
-      overlays[layer].isVisible.value = overlayLayers.includes(layer)
+      overlays[layer].isVisible.value =
+        overlayLayers.includes(layer) || ALWAYS_VISIBLE_OVERLAYS.includes(layer)
     })
     publicBuildings.selectedPublicBuildingCategories.value =
       publicBuildingCategories ?? ALL_PUBLIC_BUILDING_CATEGORIES
