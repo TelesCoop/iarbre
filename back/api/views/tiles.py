@@ -11,7 +11,12 @@ from django.http import Http404, HttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from PIL import Image
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
@@ -19,6 +24,7 @@ from rest_framework.views import APIView
 
 from api.http_cache import http_cache
 from api.constants import (
+    HOURLY_RASTER_HOURS,
     NETWORKS_MAX_ZOOM,
     NETWORKS_MIN_ZOOM,
     ONE_MONTH,
@@ -43,8 +49,6 @@ from iarbre_data.utils.hourly_rasters import hour_raster_path
 from iarbre_data.utils.palettes import VEGESTRATE_COLOR_MAP
 
 logger = logging.getLogger(__name__)
-
-HOURS = range(25)
 
 ORTHOPHOTO_WMS_URL = "https://download.data.grandlyon.com/wms/grandlyon"
 ORTHOPHOTO_WMS_LAYER = "grandlyon:ortho_latest"
@@ -236,12 +240,31 @@ class VegetationHeightTileView(RasterTileView):
         return colorize(data, VEGESTRATE_COLOR_MAP)
 
 
+HOUR_PARAMETER = OpenApiParameter(
+    "hour",
+    int,
+    required=True,
+    enum=list(HOURLY_RASTER_HOURS),
+    description="Heure de la simulation (heure locale).",
+)
+HOURLY_RASTER_DESCRIPTION = (
+    "Tuiles PNG 256×256 générées à la volée, valeurs encodées en Terrarium "
+    "(`R * 256 + G + B / 256 - 32768`). "
+    "Cache : 1 heure (navigateur), 30 jours (serveur)."
+)
+HOURLY_RASTER_RESPONSES = {
+    **binary_response("image/png", "Tuile PNG"),
+    400: OpenApiResponse(description="Paramètre manquant ou invalide"),
+    404: NOT_FOUND_RESPONSE,
+}
+
+
 class HourlyRasterTileView(RasterTileView):
     def raster_name(self, request) -> str:
         raise NotImplementedError
 
     def raster_path(self, request) -> Path:
-        hour = _int_param(request, "hour", HOURS)
+        hour = _int_param(request, "hour", HOURLY_RASTER_HOURS)
         source = (
             Path(settings.MEDIA_ROOT)
             / WMS_RASTER_DIR
@@ -253,11 +276,36 @@ class HourlyRasterTileView(RasterTileView):
         return encode_terrarium(data, nodata)
 
 
+@extend_schema_view(get=extend_schema(operation_id="pet_tile"))
+@extend_schema(
+    tags=[TAG_MAP_LAYERS],
+    summary="Tuile raster horaire de température ressentie (PET)",
+    description=HOURLY_RASTER_DESCRIPTION + " Valeur : PET en °C.",
+    parameters=[
+        OpenApiParameter(
+            "year",
+            int,
+            required=True,
+            enum=list(PET_RASTERS),
+            description="Année simulée.",
+        ),
+        HOUR_PARAMETER,
+    ],
+    responses=HOURLY_RASTER_RESPONSES,
+)
 class PetTileView(HourlyRasterTileView):
     def raster_name(self, request) -> str:
         return PET_RASTERS[_int_param(request, "year", list(PET_RASTERS))]
 
 
+@extend_schema_view(get=extend_schema(operation_id="shadow_tile"))
+@extend_schema(
+    tags=[TAG_MAP_LAYERS],
+    summary="Tuile raster horaire d'ombrage",
+    description=HOURLY_RASTER_DESCRIPTION,
+    parameters=[HOUR_PARAMETER],
+    responses=HOURLY_RASTER_RESPONSES,
+)
 class ShadowTileView(HourlyRasterTileView):
     def raster_name(self, request) -> str:
         return SHADOW_RASTER

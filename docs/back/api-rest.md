@@ -369,6 +369,17 @@ Tuiles raster PNG 256×256 de la hauteur de végétation, générées à la vol�
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | `kind`    | `class` (défaut) : pixels colorés par classe. `raw` : hauteur encodée en Terrarium (`R * 256 + G + B / 256 - 32768`) |
 
+### `GET /tiles/pet/{z}/{x}/{y}.png`, `GET /tiles/shadow/{z}/{x}/{y}.png`
+
+Tuiles raster PNG 256×256 horaires de température ressentie (PET, en °C) et d'ombrage, générées à la volée. Valeurs encodées en Terrarium (`R * 256 + G + B / 256 - 32768`).
+
+| Paramètre | Valeurs                                                     |
+| --------- | ----------------------------------------------------------- |
+| `hour`    | Obligatoire, `0` à `23` : heure de la simulation            |
+| `year`    | PET uniquement, obligatoire : `2020` ou `2090` (projection) |
+
+`400` si un paramètre manque ou est invalide.
+
 ### `GET /qpv/`
 
 Quartiers prioritaires de la politique de la ville en GeoJSON (`FeatureCollection`). Propriétés : `metadata`, `factor`.
@@ -463,10 +474,6 @@ Détail d'un élément identifié par l'`id` présent dans les propriétés des 
 ### `GET /orthophoto/{z}/{x}/{y}.png`
 
 Proxy des orthophotos de la Métropole de Lyon en tuiles XYZ. Cache Django : 6 mois (non mis en cache par nginx). Interne : un tiers doit interroger directement le service de la Métropole. `404` si le service amont échoue.
-
-### `GET /tiles/pet/{z}/{x}/{y}.png`, `GET /tiles/shadow/{z}/{x}/{y}.png`
-
-Tuiles raster horaires (température ressentie PET, ombrage), expérimentales. Paramètres `hour`, et `year` pour PET.
 
 ### `POST /feedback/`
 

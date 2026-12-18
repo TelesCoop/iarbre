@@ -50,6 +50,8 @@ class FrontendDataType(TextChoices):
 
 PET_RASTERS: dict[int, str] = {2020: "PET_index_2020", 2090: "PET_index_1m_2090"}
 SHADOW_RASTER = "Shadow"
+# Hours of the day served by the hourly rasters (band = hour + 1).
+HOURLY_RASTER_HOURS = range(24)
 NETWORKS_MIN_ZOOM = 15
 NETWORKS_MAX_ZOOM = 17
 

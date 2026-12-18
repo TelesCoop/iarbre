@@ -28,6 +28,8 @@ class PublicSchemaTest(SimpleTestCase):
             "/api/v1/dashboard/",
             "/api/v1/dashboard/in-polygon/",
             "/api/v1/tiles/{datatype}/in-polygon/",
+            "/api/v1/tiles/pet/{z}/{x}/{y}.png",
+            "/api/v1/tiles/shadow/{z}/{x}/{y}.png",
             "/api/v1/wms/",
             "/api/v1/rasters/{raster_type}/",
             "/api/v1/metadata/",

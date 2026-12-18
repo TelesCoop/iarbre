@@ -12,6 +12,8 @@ from api.tests.test_wms_views import _write_test_raster
 PUBLIC_NAMES = {
     "retrieve-tile": ["tile", "plantability", 13, 4202, 2924],
     "vegetation-height-tile": [13, 4202, 2924],
+    "pet-tile": [13, 4202, 2924],
+    "shadow-tile": [13, 4202, 2924],
     "vegetation-height-at-point": [],
     "scores-in-polygon": ["plantability"],
     "biosphere-land-cover-at-point": [],
@@ -31,8 +33,6 @@ PUBLIC_NAMES = {
 }
 
 APP_NAMES = {
-    "pet-tile": [13, 4202, 2924],
-    "shadow-tile": [13, 4202, 2924],
     "orthophoto-tile": [13, 4202, 2924],
     "retrieve-tile-details": ["plantability", 1],
     "dashboard-export-scope": ["token"],
@@ -60,7 +60,6 @@ class UrlSplitTest(SimpleTestCase):
             "/api/v1/short-links/",
             "/api/v1/dashboard/export-pdf/",
             "/api/v1/orthophoto/13/4202/2924.png",
-            "/api/v1/tiles/pet/13/4202/2924.png",
         ]:
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)

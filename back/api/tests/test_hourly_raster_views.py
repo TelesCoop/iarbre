@@ -73,7 +73,7 @@ class PetTileViewTest(HourlyRasterTileViewTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_invalid_hour_returns_400(self):
-        response = self.get(year=2020, hour=25)
+        response = self.get(year=2020, hour=24)
         self.assertEqual(response.status_code, 400)
 
 

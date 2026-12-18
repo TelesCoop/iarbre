@@ -3,7 +3,7 @@ import type {
   DataDrivenPropertyValueSpecification,
   SourceSpecification
 } from "maplibre-gl"
-import { getAppApiUrl, getPublicApiUrl } from "@/api"
+import { getPublicApiUrl } from "@/api"
 import { MIN_ZOOM } from "@/utils/constants"
 import { DataType, GeoLevel } from "@/utils/enum"
 import { VULNERABILITY_COLOR_MAP, VulnerabilityMode } from "@/utils/vulnerability"
@@ -170,7 +170,7 @@ export const buildDataLayer = (
 }
 
 export const hourlyRasterTileUrl = (hourlyRaster: HourlyRaster, options: DataLayerOptions) =>
-  buildTileUrl(getAppApiUrl(), hourlyRaster, options.rasterHour, options.rasterYear)
+  buildTileUrl(getPublicApiUrl(), hourlyRaster, options.rasterHour, options.rasterYear)
 
 export const buildDataSource = (
   datatype: DataType,

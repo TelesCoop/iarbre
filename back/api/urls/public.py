@@ -23,10 +23,12 @@ from api.views import (
     IrisView,
     NetworksTileView,
     MetadataView,
+    PetTileView,
     PublicBuildingListView,
     QPVListView,
     RasterDownloadView,
     ScoresInPolygonView,
+    ShadowTileView,
     TileView,
     VegetationHeightAtPointView,
     VegetationHeightTileView,
@@ -53,6 +55,16 @@ urlpatterns = [
         "tiles/vegetation-height/<int:z>/<int:x>/<int:y>.png",
         VegetationHeightTileView.as_view(),
         name="vegetation-height-tile",
+    ),
+    path(
+        "tiles/pet/<int:z>/<int:x>/<int:y>.png",
+        PetTileView.as_view(),
+        name="pet-tile",
+    ),
+    path(
+        "tiles/shadow/<int:z>/<int:x>/<int:y>.png",
+        ShadowTileView.as_view(),
+        name="shadow-tile",
     ),
     # --- spatial --------------------------------------------------------------------
     path(

@@ -11,8 +11,6 @@ from api.views import (
     DashboardExportScopeView,
     FeedbackView,
     OrthophotoTileView,
-    PetTileView,
-    ShadowTileView,
     ShortLinkCreateView,
     ShortLinkDetailView,
     TileDetailsView,
@@ -20,17 +18,6 @@ from api.views import (
 
 urlpatterns = [
     # --- tiles ----------------------------------------------------------------------
-    # Experimental hourly rasters, to move to the public API once stable.
-    path(
-        "tiles/pet/<int:z>/<int:x>/<int:y>.png",
-        PetTileView.as_view(),
-        name="pet-tile",
-    ),
-    path(
-        "tiles/shadow/<int:z>/<int:x>/<int:y>.png",
-        ShadowTileView.as_view(),
-        name="shadow-tile",
-    ),
     # Proxy of the Grand Lyon WMS: third parties should use the source.
     path(
         "orthophoto/<int:z>/<int:x>/<int:y>.png",

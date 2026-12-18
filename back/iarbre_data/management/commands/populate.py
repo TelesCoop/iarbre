@@ -14,7 +14,7 @@ from shapely.geometry.polygon import Polygon
 
 import rasterio
 
-from api.constants import PET_RASTERS, SHADOW_RASTER
+from api.constants import HOURLY_RASTER_HOURS, PET_RASTERS, SHADOW_RASTER
 from api.services.mvt import MVTGenerator
 from iarbre_data.management.commands.c01_insert_cities_and_iris import (
     Command as InsertIrisCommand,
@@ -338,7 +338,7 @@ class Command(BaseCommand):
             if raster_path.exists():
                 self.stdout.write(f"{name} test raster already exists")
                 continue
-            self._write_test_raster(raster_path, np.full((25, 10, 10), value), nodata)
+            self._write_test_raster(raster_path, np.full((len(HOURLY_RASTER_HOURS), 10, 10), value), nodata)
             list(split_hours(raster_path))
             self.stdout.write(self.style.SUCCESS(f"> {name} test raster created"))
 
