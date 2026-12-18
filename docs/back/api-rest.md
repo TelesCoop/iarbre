@@ -10,7 +10,7 @@ Cette page décrit l'API DjangoREST (application `api` pour le backend). Elle se
 | `/api/app/`          | **Routes internes** au frontend, sans garantie de stabilité                                                     | `back/api/urls/app.py`      |
 | `/api/health-check/` | Supervision                                                                                                     | `back/api/urls/__init__.py` |
 
-Hors développement local, seul nginx ajoute les en-têtes CORS : pour les origines listées dans `cors_allowed_origins` (variable de déploiement), et seulement sur les routes de l'API mises en cache (tuiles, `dashboard/`, `boundaries/`, `rasters/`, `cities/`, `iris/`, `metadata/`, `qpv/`, `public-buildings/`). Un navigateur sur une autre origine ne peut donc pas appeler l'API ; les clients hors navigateur (QGIS, scripts) ne sont pas concernés.
+Hors développement local, seul nginx ajoute les en-têtes CORS : pour les origines listées dans `cors_allowed_origins` (variable de déploiement), et sur toutes les routes de `/api/v1/`, sauf `wfs/` et `wms/`. Un navigateur sur une autre origine ne peut donc pas appeler l'API ; les clients hors navigateur (QGIS, scripts) ne sont pas concernés.
 
 Les chemins de cette page sont relatifs à `/api/v1/`, sauf dans la partie [Routes internes](#routes-internes) où ils sont relatifs à `/api/app/`.
 
@@ -65,7 +65,7 @@ Le seul cache des réponses est celui de nginx (zone `api_cache`, `deploy/telesc
 - `X-Accel-Expires` : durée de conservation par nginx, réglage `http_cache.proxy_ttl` du `settings.ini` (variable Ansible `http_cache_proxy_ttl`) : **30 jours** par défaut, **1 heure** sur les environnements feature, dont le déploiement ne vide pas ce cache. nginx lit cet en-tête en priorité et ne le transmet pas au client ;
 - `Cache-Control: public, max-age` : durée de conservation par le navigateur, **1 heure** par défaut (une purge côté serveur n'atteint pas les navigateurs).
 
-Routes décorées : tuiles (MVT, hauteur de végétation, réseaux, PET et ombre), `tiles/{datatype}/{id}/`, `dashboard/`, `cities/`, `iris/`, `boundaries/cities/`, `qpv/`, `public-buildings/`, `metadata/`, `wfs/` et `wms/`. nginx n'a pas de durée par défaut (`proxy_cache_valid`) : une réponse sans `X-Accel-Expires` ni `Cache-Control` n'est pas mise en cache. `rasters/` n'est pas décorée : nginx la garde 1 heure, d'après son `Cache-Control: max-age`. nginx ne met en cache que les chemins listés dans sa configuration : une nouvelle route décorée par `http_cache` doit y être ajoutée.
+Routes décorées : tuiles (MVT, hauteur de végétation, réseaux, PET et ombre), `tiles/{datatype}/{id}/`, `dashboard/`, `cities/`, `iris/`, `boundaries/cities/`, `qpv/`, `public-buildings/`, `metadata/`, `wfs/` et `wms/`. nginx n'a pas de durée par défaut (`proxy_cache_valid`) : une réponse sans `X-Accel-Expires` ni `Cache-Control` n'est pas mise en cache. `rasters/` n'est pas décorée : nginx la garde 1 heure, d'après son `Cache-Control: max-age`. Le cache nginx couvre tout `/api/` : une nouvelle route n'exige aucune modification de nginx, il suffit de décorer la vue. La clé de cache est l'URL seule (ni cookie ni `Authorization`) : ne jamais décorer une vue dont la réponse dépend de l'utilisateur.
 
 Le cache Django ne contient jamais de réponses de l'API publique, seulement des valeurs internes : compteurs de throttling, scopes d'export PDF, emprises des couches WMS et tuiles du proxy orthophoto (6 mois).
 

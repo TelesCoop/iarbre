@@ -350,4 +350,6 @@ class OrthophotoTileView(APIView):
 
         response = HttpResponse(wms_response.content, content_type="image/png")
         response["Cache-Control"] = f"public, max-age={ORTHOPHOTO_CACHE_DURATION}"
+        # Already in the Django cache: keep it out of the nginx one.
+        response["X-Accel-Expires"] = "0"
         return response

@@ -2,13 +2,18 @@
 
 nginx is the only cache of HTTP responses (``api_cache`` zone, see
 ``deploy/telescoop-deploy/tasks/templates/nginx.conf.j2``), purged on every
-data import. Views only declare how long a response may be kept:
+data import. It covers all of ``/api/`` but has no default TTL: it keeps only
+the responses a view marks, so a new route needs no nginx change. Views only
+declare how long a response may be kept:
 
 - ``X-Accel-Expires``: how long nginx keeps it, ``HTTP_CACHE_PROXY_TTL`` (30 days
   by default, shorter on feature environments whose deploy does not purge nginx).
   Read by nginx in priority over any other header and never forwarded to the client.
 - ``Cache-Control: public, max-age``: how long browsers keep it. Short, since
   a purge on the server cannot reach browsers.
+
+The cache key is the URL only (no cookie, no ``Authorization``): never mark a
+response that depends on the user, it would be served to everyone.
 
 The Django cache only holds internal values (throttling counters, PDF export
 scopes, WMS layer bounds, orthophoto proxy), never whole API responses.

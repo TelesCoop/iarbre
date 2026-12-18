@@ -41,3 +41,15 @@ class OrthophotoTileViewTest(TestCase):
         self.assertEqual(params["WIDTH"], 256)
         self.assertEqual(params["HEIGHT"], 256)
         self.assertEqual(params["TRANSPARENT"], "TRUE")
+
+    @patch("api.views.tiles.requests.get")
+    def test_kept_out_of_nginx_cache(self, mock_get):
+        mock_response = MagicMock()
+        mock_response.content = b"png"
+        mock_response.headers = {"Content-Type": "image/png"}
+        mock_get.return_value = mock_response
+
+        response = self.client.get(self._get_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Accel-Expires"], "0")
