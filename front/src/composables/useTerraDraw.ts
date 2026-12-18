@@ -6,6 +6,7 @@ import type { PlantabilityData } from "@/types/plantability"
 import type { VulnerabilityData } from "@/types/vulnerability"
 import type { ClimateData } from "@/types/climate"
 import { GeometryType } from "@/types/map"
+import type { ZonePolygon } from "@/stores/zone"
 import { terraDrawStyles } from "@/utils/color"
 import { computePolygonAreaM2 } from "@/utils/geo"
 import { MAX_SHAPE_AREA_M2 } from "@/utils/constants"
@@ -241,6 +242,20 @@ export function useShapeDrawing() {
     return scores
   }
 
+  /** Show a finished polygon read-only: static mode keeps map panning and clicks untouched. */
+  const showPolygon = (polygon: ZonePolygon) => {
+    if (!terraDraw.value) return
+    const [result] = terraDraw.value.addFeatures([
+      { type: "Feature", geometry: polygon, properties: { mode: "polygon" } }
+    ])
+    if (!result?.valid) {
+      console.error("Zone rejected by Terra Draw:", result?.reason)
+      return
+    }
+    terraDraw.value.setMode("static")
+    isDrawing.value = false
+  }
+
   const onShapeChanged = (callback: () => void) => {
     onShapeChangedCallback.value = callback
   }
@@ -297,6 +312,7 @@ export function useShapeDrawing() {
     onShapeChanged,
     getCurrentShapeCoordinates,
     finishCurrentPolygon,
+    showPolygon,
     cleanup
   }
 }

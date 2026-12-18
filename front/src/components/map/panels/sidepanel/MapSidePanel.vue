@@ -76,13 +76,13 @@ const togglePanel = () => {
 
 /** Frame the place in the part of the map left visible by the desktop panel. */
 const focusPlace = (place: GeoJSON.Feature<GeoJSON.Geometry, PublicBuildingProperties>) => {
-  mapStore.selectPublicBuilding(place)
+  mapStore.selectPublicBuilding(place.id as number)
   isPanelOpen.value = false
   const map = mapStore.getMapInstance("default")
   if (!map || place.geometry.type === "GeometryCollection") return
   const panelRight = desktopPanel.value?.getBoundingClientRect().right ?? 0
   const mapLeft = map.getContainer().getBoundingClientRect().left
-  map.fitBounds(geometryBounds(place.geometry), {
+  map.fitBounds(geometryBounds(place.properties.dashboardZone ?? place.geometry), {
     maxZoom: PLACE_FOCUS_MAX_ZOOM,
     padding: {
       top: PLACE_FOCUS_PADDING_PX,

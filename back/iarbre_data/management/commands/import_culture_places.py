@@ -6,9 +6,11 @@ import pandas as pd
 import requests
 from django.core.management import BaseCommand
 from requests.adapters import HTTPAdapter
-from shapely.geometry import Point
+from shapely import set_precision
+from shapely.geometry import Point, Polygon, mapping
 from urllib3.util import Retry
 
+from api.utils.polygon import MAX_POLYGON_AREA_M2, MAX_VERTICES
 from iarbre_data.data_config import CULTURE_PLACES, PUBLIC_BUILDINGS
 from iarbre_data.models import PublicBuilding
 from iarbre_data.settings import SRID_DB, SRID_DOWNLOADED_DATA
@@ -58,6 +60,19 @@ def find_footprint(point: Point, candidates: gpd.GeoSeries, snap_distance: float
     return None
 
 
+def dashboard_zone(footprint, buffer_m: float) -> Polygon | None:
+    """Footprint buffered and simplified to a single polygon the zone dashboard accepts."""
+    zone = footprint.buffer(buffer_m)
+    if zone.geom_type != "Polygon":
+        zone = zone.convex_hull
+    zone = Polygon(zone.exterior)
+    tolerance = 1.0
+    while len(zone.exterior.coords) > MAX_VERTICES:
+        zone = zone.simplify(tolerance)
+        tolerance *= 2
+    return zone if zone.area <= MAX_POLYGON_AREA_M2 else None
+
+
 class Command(BaseCommand):
     help = (
         "Write the curated culture places to a GeoJSON file served by the showcase. "
@@ -89,9 +104,14 @@ class Command(BaseCommand):
             )
             if footprint is None:
                 self.stderr.write(f"No {place.emprise} found, kept as point: {label}")
+            geometry = point if footprint is None else footprint
+            zone = dashboard_zone(geometry, CULTURE_PLACES["dashboard_buffer_m"])
+            if zone is None:
+                self.stderr.write(f"Zone too large for the dashboard: {label}")
             buildings.append(
                 {
-                    "geometry": point if footprint is None else footprint,
+                    "geometry": geometry,
+                    "dashboard_zone": zone,
                     "name": place.structure,
                     "category": PublicBuilding.Category.CULTURE.value,
                     "nature": place.type,
@@ -102,13 +122,19 @@ class Command(BaseCommand):
                 }
             )
 
-        collection = (
-            gpd.GeoDataFrame(buildings, crs=SRID_DB)
-            .to_crs(SRID_DOWNLOADED_DATA)
-            .to_geo_dict()
+        features = gpd.GeoDataFrame(buildings, crs=SRID_DB).to_crs(SRID_DOWNLOADED_DATA)
+        zones = gpd.GeoSeries(features.pop("dashboard_zone"), crs=SRID_DB).to_crs(
+            SRID_DOWNLOADED_DATA
         )
-        for feature_id, feature in enumerate(collection["features"], start=1):
+        collection = features.to_geo_dict()
+        for feature_id, (feature, zone) in enumerate(
+            zip(collection["features"], zones), start=1
+        ):
             feature["id"] = feature_id
+            # Rounded: Terra Draw rejects coordinates with more than 9 decimals.
+            feature["properties"]["dashboard_zone"] = (
+                None if zone is None else mapping(set_precision(zone, 1e-6))
+            )
         CULTURE_PLACES["geojson"].write_text(json.dumps(collection, ensure_ascii=False))
 
         self.stdout.write(

@@ -621,4 +621,6 @@ CULTURE_PLACES = {
     "geocoder_delay_s": 1,
     # shortcut: placeholder distance, not measured; address points sit on the street side of the footprint.
     "snap_distance_m": 20,
+    # Buffer around the footprint for the dashboard zone, requested by the showcase owner.
+    "dashboard_buffer_m": 100,
 }

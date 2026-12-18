@@ -4,7 +4,7 @@ import {
   getPublicBuildingsData,
   type PublicBuildingProperties
 } from "@/services/publicBuildingService"
-import { ALL_PUBLIC_BUILDING_CATEGORIES, PublicBuildingCategory, SelectionMode } from "@/utils/enum"
+import { ALL_PUBLIC_BUILDING_CATEGORIES, PublicBuildingCategory } from "@/utils/enum"
 import {
   PUBLIC_BUILDING_BORDER_WIDTH,
   PUBLIC_BUILDING_CIRCLE_RADIUS,
@@ -31,31 +31,22 @@ const publicBuildingColor = [
   PUBLIC_BUILDING_COLORS[PublicBuildingCategory.ADMINISTRATIF]
 ] as unknown as ExpressionSpecification
 
-type PublicBuildingFeature = GeoJSON.Feature<GeoJSON.Geometry, PublicBuildingProperties>
-
 interface PublicBuildingsOverlayOptions {
   mapInstances: () => Map[]
-  selectionMode: Ref<SelectionMode>
-  onBuildingSelected: () => void
+  /** Clicks select a building in point mode, and over a place zone to switch place. */
+  canSelect: Ref<boolean>
+  onBuildingSelected: (building: PublicBuildingProperties) => void
 }
 
 export const usePublicBuildingsOverlay = ({
   mapInstances,
-  selectionMode,
+  canSelect,
   onBuildingSelected
 }: PublicBuildingsOverlayOptions) => {
   const selectedPublicBuildingCategories = ref<PublicBuildingCategory[]>(
     ALL_PUBLIC_BUILDING_CATEGORIES
   )
   const selectedPublicBuilding = ref<(PublicBuildingProperties & { id: number }) | null>(null)
-
-  const selectPublicBuilding = (feature: {
-    id?: string | number
-    properties: PublicBuildingProperties
-  }) => {
-    onBuildingSelected()
-    selectedPublicBuilding.value = { id: feature.id as number, ...feature.properties }
-  }
 
   const applyPublicBuildingFilters = (map: Map) => {
     if (!map.getLayer(FILL_LAYER)) return
@@ -92,6 +83,14 @@ export const usePublicBuildingsOverlay = ({
     const data = await publicBuildingsRequest
     if (!data) publicBuildingsRequest = null
     return data
+  }
+
+  /** Select by id, reading the fetched feature: the map stringifies nested properties. */
+  const selectPublicBuilding = async (id: number) => {
+    const feature = (await fetchPublicBuildings())?.features.find((f) => f.id === id)
+    if (!feature) return
+    selectedPublicBuilding.value = { id, ...feature.properties }
+    onBuildingSelected(feature.properties)
   }
 
   watch(
@@ -140,9 +139,9 @@ export const usePublicBuildingsOverlay = ({
     ],
     clickableLayerIds: [FILL_LAYER, POINT_LAYER],
     onClick: (_map, e) => {
-      if (selectionMode.value !== SelectionMode.POINT) return
+      if (!canSelect.value) return
       const feature = e.features?.[0]
-      if (feature) selectPublicBuilding(feature as typeof feature & PublicBuildingFeature)
+      if (feature) selectPublicBuilding(feature.id as number)
     },
     onAdded: (map) => {
       applyPublicBuildingFilters(map)

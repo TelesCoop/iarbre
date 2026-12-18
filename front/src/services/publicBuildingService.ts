@@ -1,5 +1,6 @@
 import { useApiGet } from "@/api"
 import type { PublicBuildingCategory } from "@/utils/enum"
+import type { ZonePolygon } from "@/stores/zone"
 
 export interface PublicBuildingProperties {
   name: string | null
@@ -9,6 +10,8 @@ export interface PublicBuildingProperties {
   studentCount: number | null
   educationPriority: string | null
   capacity: number | null
+  /** Culture showcase: footprint + 100 m, simplified for the zone dashboard. */
+  dashboardZone?: ZonePolygon | null
 }
 
 export const getPublicBuildingsData = async (): Promise<GeoJSON.FeatureCollection<
