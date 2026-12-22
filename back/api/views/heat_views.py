@@ -33,9 +33,9 @@ class HeatTileView(APIView):
     """
     Serve heat raster data as {z}/{x}/{y} PNG tiles for MapLibre.
 
-        GET /api/tiles/heat/{z}/{x}/{y}.png?mode=pet_index&hour=14
-        GET /api/tiles/heat/{z}/{x}/{y}.png?mode=shadow&hour=14
-        GET /api/tiles/heat/{z}/{x}/{y}.png?mode=pet_index&hour=14&classes=0,2
+        GET /api/app/tiles/heat/{z}/{x}/{y}.png?mode=pet_index&hour=14
+        GET /api/app/tiles/heat/{z}/{x}/{y}.png?mode=shadow&hour=14
+        GET /api/app/tiles/heat/{z}/{x}/{y}.png?mode=pet_index&hour=14&classes=0,2
     """
 
     @method_decorator(cache_page(60 * 60 * 24))

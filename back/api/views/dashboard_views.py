@@ -18,7 +18,13 @@ from api.utils.pdf_export import get_export_scope, store_export_scope
 from api.utils.pdf_renderer import PdfExportTimeout, render_dashboard_pdf
 
 from api.constants import INDICE_ROUNDING_DECIMALS
+from api.permissions import IsServer
 from api.serializers.dashboard_serializer import DashboardSerializer
+from api.throttling import (
+    PdfExportBurstThrottle,
+    PdfExportSustainedThrottle,
+    PolygonThrottle,
+)
 from api.utils.polygon import parse_and_validate_polygon
 from iarbre_data.models import (
     BiosphereFunctionalIntegrity,
@@ -75,9 +81,9 @@ class DashboardScope:
 class DashboardView(APIView):
     """Aggregated dashboard data for the metropole, a city, or an IRIS zone.
 
-    GET /api/dashboard/                        -> metropole (all cities)
-    GET /api/dashboard/?city_code=69123        -> single city
-    GET /api/dashboard/?iris_code=691230101    -> single IRIS
+    GET /api/v1/dashboard/                        -> metropole (all cities)
+    GET /api/v1/dashboard/?city_code=69123        -> single city
+    GET /api/v1/dashboard/?iris_code=691230101    -> single IRIS
     """
 
     @method_decorator(cache_page(60 * 60))
@@ -381,8 +387,10 @@ def _aggregate_plantability_from_polygon(polygon) -> dict:
 class DashboardPolygonView(APIView):
     """Aggregated dashboard data for a user-drawn polygon.
 
-    POST /api/dashboard/in-polygon/   body: GeoJSON Polygon
+    POST /api/v1/dashboard/in-polygon/   body: GeoJSON Polygon
     """
+
+    throttle_classes = [PolygonThrottle]
 
     def post(self, request, *args, **kwargs):
         polygon, error_response = parse_and_validate_polygon(request.data)
@@ -405,6 +413,8 @@ class DashboardPolygonView(APIView):
 
 
 class DashboardExportScopeView(APIView):
+    permission_classes = [IsServer]
+
     def get(self, request, token, *args, **kwargs):
         scope = get_export_scope(token)
         if scope is None:
@@ -413,6 +423,8 @@ class DashboardExportScopeView(APIView):
 
 
 class DashboardExportPdfView(APIView):
+    throttle_classes = [PdfExportBurstThrottle, PdfExportSustainedThrottle]
+
     def post(self, request, *args, **kwargs):
         token = store_export_scope(request.data)
         frontend_url = settings.PDF_EXPORT_FRONTEND_URL or request.build_absolute_uri(

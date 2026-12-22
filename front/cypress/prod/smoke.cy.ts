@@ -10,7 +10,7 @@ describe("API", () => {
   })
 
   it("WFS GetCapabilities answers", () => {
-    cy.request(`${API_URL}/wfs/?SERVICE=WFS&REQUEST=GetCapabilities`).then((response) => {
+    cy.request(`${API_URL}/v1/wfs/?SERVICE=WFS&REQUEST=GetCapabilities`).then((response) => {
       expect(response.status).to.eq(200)
       expect(response.body).to.contain("WFS_Capabilities")
     })
@@ -20,7 +20,7 @@ describe("API", () => {
 describe("Map layers", () => {
   RASTER_LAYERS.forEach((layer) => {
     it(`loads ${layer.key} tiles`, () => {
-      cy.intercept("GET", "**/api/tiles/heat/**").as("tiles")
+      cy.intercept("GET", "**/api/app/tiles/heat/**").as("tiles")
       cy.visit(`/${layer.key}/${MAP_POSITION}`)
       cy.getBySel("map-component").should("exist")
       cy.get("@consoleInfo").should("have.been.calledWithMatch", /cypress: map data .* loaded/)

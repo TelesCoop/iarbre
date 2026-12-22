@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import AppDialog from "@/components/shared/AppDialog.vue"
 import { computed, ref } from "vue"
-import { getFullBaseApiUrl } from "@/api"
+import { getPublicApiUrl } from "@/api"
 import { useMapStore } from "@/stores/map"
 import { RASTER_LAYERS, buildRasterUrl, formatHour } from "@/utils/rasterLayers"
 import AccordionSection from "./apiDoc/AccordionSection.vue"
@@ -19,7 +19,7 @@ const toggle = (service: "wms" | "raster") => {
 }
 
 const origin = window.location.origin
-const wmsBase = `${origin}/api/wms/`
+const wmsBase = `${origin}/api/v1/wms/`
 
 const defaultWmsLayer = "iarbre:PET_index_1m_2090_h16"
 
@@ -60,7 +60,7 @@ const downloadRaster = async (url: string) => {
 }
 
 const rasterDatasets = computed<RasterDataset[]>(() => {
-  const baseApiUrl = getFullBaseApiUrl()
+  const baseApiUrl = getPublicApiUrl()
   return RASTER_LAYERS.filter((layer) => !layer.vectorSource).flatMap((layer) =>
     layer.hourly
       ? [

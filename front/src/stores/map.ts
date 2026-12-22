@@ -11,7 +11,7 @@ import { MAP_CONTROL_POSITION, MAX_ZOOM, MIN_ZOOM, DEFAULT_MAP_CENTER } from "@/
 import { MapStyle } from "@/utils/enum"
 import mapStyles from "@/map/map-style.json"
 import { applyMapStyleAttributions } from "@/utils/mapStyleOptions"
-import { getFullBaseApiUrl } from "@/api"
+import { getApiRootUrl, getAppApiUrl, getPublicApiUrl } from "@/api"
 import { getQPVData } from "@/services/qpvService"
 import { getCityBoundaries } from "@/services/boundaryService"
 import {
@@ -107,7 +107,8 @@ export const useMapStore = defineStore("map", () => {
   const loadMapStyle = (style: MapStyle): StyleSpecification => {
     const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
     const rawStyle = JSON.stringify(mapStyles[style])
-      .replace("{API_BASE_URL}", getFullBaseApiUrl())
+      .replace(/\{API_BASE_URL\}/g, getPublicApiUrl())
+      .replace(/\{APP_API_URL\}/g, getAppApiUrl())
       .replace(/\?key=\{CARTO_API_KEY\}/g, cartoApiKey ? `?key=${cartoApiKey}` : "")
     return applyMapStyleAttributions(JSON.parse(rawStyle)) as StyleSpecification
   }
@@ -121,7 +122,7 @@ export const useMapStore = defineStore("map", () => {
   }
 
   const getTileUrl = () =>
-    buildTileUrl(getFullBaseApiUrl(), selectedLayer.value, selectedHour.value, hiddenClasses.value)
+    buildTileUrl(getAppApiUrl(), selectedLayer.value, selectedHour.value, hiddenClasses.value)
 
   const addRasterLayer = (mapInstance: Map) => {
     if (!mapInstance.getSource(RASTER_SOURCE_ID)) {
@@ -149,7 +150,7 @@ export const useMapStore = defineStore("map", () => {
     if (!mapInstance.getSource(VECTOR_SOURCE_ID)) {
       mapInstance.addSource(VECTOR_SOURCE_ID, {
         type: "vector",
-        tiles: [buildMediaTileUrl(getFullBaseApiUrl(), tilesPath)],
+        tiles: [buildMediaTileUrl(getApiRootUrl(), tilesPath)],
         minzoom: MIN_ZOOM,
         maxzoom,
         bounds
@@ -404,12 +405,10 @@ export const useMapStore = defineStore("map", () => {
   }
 
   const addCadastreLayer = (mapInstance: Map) => {
-    const fullBaseApiUrl = getFullBaseApiUrl()
-
     if (!mapInstance.getSource("cadastre-source")) {
       mapInstance.addSource("cadastre-source", {
         type: "vector",
-        tiles: [`${fullBaseApiUrl}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
+        tiles: [`${getPublicApiUrl()}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
         minzoom: MIN_ZOOM,
         maxzoom: MAX_ZOOM - 1
       })

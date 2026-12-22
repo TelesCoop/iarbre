@@ -19,6 +19,7 @@ from iarbre_data.models import (
 )
 from rest_framework.response import Response
 
+from api.throttling import PolygonThrottle
 from api.serializers.serializers import (
     LczSerializer,
     VulnerabilitySerializer,
@@ -106,6 +107,8 @@ class TileDetailsView(generics.RetrieveAPIView):
 
 
 class ScoresInPolygonView(APIView):
+    throttle_classes = [PolygonThrottle]
+
     def _validate_datatype(self, datatype):
         if datatype not in FRONTEND_DATATYPE_MODEL_MAP:
             return Response(
