@@ -10,7 +10,7 @@ from shapely import set_precision
 from shapely.geometry import Point, Polygon, mapping
 from urllib3.util import Retry
 
-from api.utils.polygon import MAX_POLYGON_AREA_M2, MAX_VERTICES
+from api.services.polygon import MAX_POLYGON_AREA_M2, MAX_VERTICES
 from iarbre_data.data_config import CULTURE_PLACES, PUBLIC_BUILDINGS
 from iarbre_data.models import PublicBuilding
 from iarbre_data.settings import SRID_DB, SRID_DOWNLOADED_DATA

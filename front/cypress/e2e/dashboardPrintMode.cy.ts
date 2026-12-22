@@ -7,7 +7,7 @@ describe("Dashboard - Print Mode", () => {
   beforeEach(() => {
     cy.viewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
     LocalStorageHandler.setItem("hasVisitedBefore", true)
-    cy.intercept("GET", "**/api/dashboard/", { fixture: "dashboard.json" }).as("dashboard")
+    cy.intercept("GET", "**/api/v1/dashboard/", { fixture: "dashboard.json" }).as("dashboard")
     cy.visit("/dashboard?print=1")
     cy.wait("@dashboard")
   })
@@ -30,5 +30,25 @@ describe("Dashboard - Print Mode", () => {
 
   it("sets window.__DASHBOARD_READY__ after data loads and renders", () => {
     cy.window().its("__DASHBOARD_READY__").should("eq", true)
+  })
+})
+
+describe("Dashboard - PDF export", () => {
+  it("exports the selected commune, not the whole metropole", () => {
+    cy.viewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+    LocalStorageHandler.setItem("hasVisitedBefore", true)
+    cy.intercept("GET", "**/api/app/dashboard/export-scope/token/", {
+      scale: "commune",
+      cityCode: "69266"
+    })
+    cy.fixture("dashboard.json").then((dashboard) => {
+      cy.intercept("GET", "**/api/v1/dashboard/?city_code=69266", {
+        ...dashboard,
+        city: { id: 1, code: "69266", name: "Villeurbanne" }
+      }).as("communeDashboard")
+    })
+    cy.visit("/dashboard?print=1&export_token=token")
+    cy.wait("@communeDashboard")
+    cy.get("h1").should("contain.text", "Villeurbanne")
   })
 })

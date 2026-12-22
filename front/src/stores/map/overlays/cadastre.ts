@@ -1,6 +1,6 @@
 import { ref } from "vue"
 import type { DataDrivenPropertyValueSpecification, Map, MapLayerMouseEvent } from "maplibre-gl"
-import { getFullBaseApiUrl } from "@/api"
+import { getPublicApiUrl } from "@/api"
 import { MAX_ZOOM, MIN_ZOOM } from "@/utils/constants"
 import {
   CADASTRE_BORDER_OPACITY,
@@ -85,7 +85,7 @@ export const useCadastreOverlay = ({
     sourceId: SOURCE_ID,
     source: () => ({
       type: "vector",
-      tiles: [`${getFullBaseApiUrl()}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
+      tiles: [`${getPublicApiUrl()}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
       minzoom: MIN_ZOOM,
       maxzoom: MAX_ZOOM - 1
     }),

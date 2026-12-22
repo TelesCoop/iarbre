@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 from shapely.geometry import MultiPolygon, Point, box
 
-from api.utils.polygon import MAX_VERTICES
+from api.services.polygon import MAX_VERTICES
 from iarbre_data.management.commands.import_culture_places import dashboard_zone
 
 

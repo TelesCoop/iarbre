@@ -16,11 +16,11 @@ interface DivisionQueryParams extends QueryParams {
  *
  * @example
  * // Get cities by code
- * getCities({ code: "69123" })
+ * getCities({ code: "69381" })
  *
  * @example
  * // Get cities by multiple codes
- * getCities({ code__in: ["69123", "69001"] })
+ * getCities({ code__in: ["69381", "69266"] })
  *
  * @example
  * // Get cities at coordinates
@@ -65,11 +65,11 @@ export const getCity = async (id: number): Promise<City | null> => {
  *
  * @example
  * // Get IRIS by code
- * getIrisList({ code: "691230101" })
+ * getIrisList({ code: "693810101" })
  *
  * @example
  * // Get IRIS by multiple codes
- * getIrisList({ code__in: ["691230101", "691230102"] })
+ * getIrisList({ code__in: ["693810101", "693810102"] })
  *
  * @example
  * // Get IRIS at coordinates
