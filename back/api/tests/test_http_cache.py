@@ -44,6 +44,7 @@ class ReferenceViewsCacheTest(TestCase):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("X-Accel-Expires", response)
+                self.assertNotIn("Cookie", response.get("Vary", ""))
 
     def test_missing_city_is_not_marked(self):
         response = self.client.get(reverse("city-detail", args=[0]))

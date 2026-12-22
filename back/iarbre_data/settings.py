@@ -273,6 +273,9 @@ REST_FRAMEWORK = {
         "djangorestframework_camel_case.parser.CamelCaseMultiPartParser",
         "djangorestframework_camel_case.parser.CamelCaseJSONParser",
     ),
+    # No login on the API. Session authentication would add "Vary: Cookie" to every
+    # response, and nginx would then keep one cached copy per visitor.
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
     # Only nginx sits in front of gunicorn: trust the last X-Forwarded-For entry,
     # the one nginx appends, so clients cannot dodge throttles by sending their own.
     "NUM_PROXIES": 1,
