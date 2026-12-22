@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 🔖 0.48.0 (2026-12-22) : Réorganisation de l'API
+
+### 🛠️ enhance : Refacto API
+
+- Meilleure séparation entre public et privée
+- Limite de throttling
+- Amélioration du cache
+
 ## 🔖 0.47.0 (2026-11-30) : Affichage des réseaux souterrains et améliorations du PDF
 
 ### 🛠️ enhance : Amélioration du rendu du PDF et du dashboard
