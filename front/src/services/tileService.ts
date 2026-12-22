@@ -1,4 +1,4 @@
-import { useApiGet, useApiPost } from "@/api"
+import { useApiPost, useAppApiGet } from "@/api"
 import { DataType } from "@/utils/enum"
 import { PLANTABILITY_2026_PASSWORD_KEY } from "@/utils/plantability2026"
 import type { PlantabilityData } from "@/types/plantability"
@@ -18,7 +18,7 @@ export const getTileDetails = async (
   PlantabilityData | VulnerabilityData | ClimateData | PlantabilityVulnerabilityData | null
 > => {
   try {
-    const req = await useApiGet(
+    const req = await useAppApiGet(
       `tiles/${dataType}/${id}/`,
       `Unable to retrieve tile information with id ${id}`
     )
@@ -38,7 +38,7 @@ export const getPlantability2026AtPoint = async (
   lng: number
 ): Promise<PlantabilityData | null> => {
   const password = sessionStorage.getItem(PLANTABILITY_2026_PASSWORD_KEY)
-  const { data } = await useApiGet<PlantabilityData>(
+  const { data } = await useAppApiGet<PlantabilityData>(
     `tiles/plantability-2026/value/?grid=${grid}&lat=${lat}&lng=${lng}`,
     "",
     password ? { Authorization: `Bearer ${password}` } : {}

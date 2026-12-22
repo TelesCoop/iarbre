@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 """Django's command-line utility for administrative tasks."""
+import multiprocessing
 import os
 import sys
 
 
 def main():
     """Run administrative tasks."""
+    multiprocessing.set_start_method("fork")
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "iarbre_data.settings")
     try:
         from django.core.management import execute_from_command_line

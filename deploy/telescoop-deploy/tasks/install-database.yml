@@ -17,7 +17,7 @@
           - postgresql-contrib
           - libpq-dev
           - python3-psycopg2
-          - postgresql-16-postgis-3
+          - postgresql-18-postgis-3
 
     - name: Find postgresql auth config file to configure authentication
       find: paths="/etc/postgresql/" recurse=yes patterns="pg_hba.conf"
@@ -50,7 +50,7 @@
     - name: Create postgis extension in {{ database_name }}
       community.postgresql.postgresql_ext:
         name: postgis
-        db: "{{ database_name }}"
+        login_db: "{{ database_name }}"
       become: true
       become_user: postgres
 

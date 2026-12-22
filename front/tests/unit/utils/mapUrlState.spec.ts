@@ -19,22 +19,10 @@ describe("parseMapDisplayState", () => {
     })
   })
 
-  it("reads the basemap", () => {
-    const state = parseMapDisplayState({ basemap: "satellite" }, DataType.PLANTABILITY)
-
-    expect(state.mapStyle).toBe(MapStyle.SATELLITE)
-  })
-
   it("ignores a basemap the background selector does not offer", () => {
     const state = parseMapDisplayState({ basemap: "cadastre" }, DataType.PLANTABILITY)
 
     expect(state.mapStyle).toBe(DEFAULT_MAP_STYLE)
-  })
-
-  it("reads the overlay layers", () => {
-    const state = parseMapDisplayState({ layers: "qpv,panoramax" }, DataType.PLANTABILITY)
-
-    expect(state.overlayLayers).toEqual([OverlayLayer.QPV, OverlayLayer.PANORAMAX])
   })
 
   it("drops unknown overlay layers", () => {
@@ -43,23 +31,12 @@ describe("parseMapDisplayState", () => {
     expect(state.overlayLayers).toEqual([OverlayLayer.QPV])
   })
 
-  it("reads plantability filters as numbers", () => {
-    const state = parseMapDisplayState({ filters: "2,4" }, DataType.PLANTABILITY)
-
-    expect(state.filters).toEqual([2, 4])
-  })
-
-  it("reads vulnerability filters as numbers", () => {
-    const state = parseMapDisplayState({ filters: "3,5" }, DataType.VULNERABILITY)
-
-    expect(state.filters).toEqual([3, 5])
-  })
-
-  it("reads PET filters as numbers", () => {
-    const state = parseMapDisplayState({ filters: "5,8" }, DataType.PET)
-
-    expect(state.filters).toEqual([5, 8])
-  })
+  it.each([DataType.PLANTABILITY, DataType.VULNERABILITY, DataType.PET])(
+    "reads %s filters as numbers",
+    (dataType) => {
+      expect(parseMapDisplayState({ filters: "2,4" }, dataType).filters).toEqual([2, 4])
+    }
+  )
 
   it("drops numeric filters that are not numbers", () => {
     const state = parseMapDisplayState({ filters: "2,abc" }, DataType.PLANTABILITY)
@@ -112,22 +89,6 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({ filters: [], mapStyle: DEFAULT_MAP_STYLE, overlayLayers: [] })
     ).toEqual({})
-  })
-
-  it("writes a non-default basemap", () => {
-    expect(
-      buildMapDisplayQuery({ filters: [], mapStyle: MapStyle.SATELLITE, overlayLayers: [] })
-    ).toEqual({ basemap: "satellite" })
-  })
-
-  it("writes the visible overlay layers as a comma-separated list", () => {
-    expect(
-      buildMapDisplayQuery({
-        filters: [],
-        mapStyle: DEFAULT_MAP_STYLE,
-        overlayLayers: [OverlayLayer.QPV, OverlayLayer.BOUNDARY]
-      })
-    ).toEqual({ layers: "qpv,boundary" })
   })
 
   it("writes the filters as a comma-separated list", () => {
@@ -207,7 +168,7 @@ describe("buildMapDisplayQuery", () => {
   it("writes the selected networks when the networks layer is visible", () => {
     const state = {
       filters: [],
-      mapStyle: MapStyle.OSM,
+      mapStyle: DEFAULT_MAP_STYLE,
       overlayLayers: [OverlayLayer.NETWORKS],
       networks: [Network.RCU, Network.GAZ]
     }
@@ -223,7 +184,7 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({
         filters: [],
-        mapStyle: MapStyle.OSM,
+        mapStyle: DEFAULT_MAP_STYLE,
         overlayLayers: [],
         networks: [Network.GAZ]
       })

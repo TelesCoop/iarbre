@@ -3,7 +3,7 @@ import math
 
 import mapbox_vector_tile
 import mercantile
-from django.test import TestCase, Client, override_settings
+from django.test import TestCase, Client
 from django.core.files.base import ContentFile
 from django.contrib.gis.geos import Point, Polygon
 from django.urls import reverse
@@ -291,12 +291,6 @@ class ScoresInPolygonViewTest(TestCase):
         self.assertIn("vertices", response.json()["error"].lower())
 
 
-@override_settings(
-    CACHES={
-        "default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"},
-        "networks": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"},
-    }
-)
 class NetworksTileViewTest(TestCase):
     def setUp(self):
         center = Point(842000, 6519000, srid=SRID_DB)

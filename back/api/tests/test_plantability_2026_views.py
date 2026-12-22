@@ -4,6 +4,7 @@ from pathlib import Path
 import mercantile
 import numpy as np
 
+from django.core.cache import caches
 from django.test import TestCase
 from django.urls import reverse
 
@@ -108,6 +109,7 @@ class Plantability2026PointViewTest(TestCase):
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         self.media_root = Path(tmpdir.name)
+        caches["throttle"].clear()
         self.url = reverse("plantability-2026-value")
 
     def write(self, grid, score, factors):
@@ -183,6 +185,23 @@ class Plantability2026PointViewTest(TestCase):
             )
         data = self.get(grid=1, password=PASSWORD, **self.point).json()
         self.assertEqual(data["details"]["factors"][0]["name"], "Réseau Fibre")
+
+    def test_unlocked_response_is_never_kept_by_nginx(self):
+        self.write(1, 3, {"Réseau Fibre": 100})
+        response = self.get(grid=1, password=PASSWORD, **self.point)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertNotIn("X-Accel-Expires", response)
+
+    def test_only_wrong_passwords_are_throttled(self):
+        self.write(1, 3, {})
+        statuses = [
+            self.get(grid=1, password="wrong", **self.point).status_code
+            for _ in range(11)
+        ]
+        self.assertEqual(statuses, [200] * 10 + [429])
+        for password in (PASSWORD, None):
+            response = self.get(grid=1, password=password, **self.point)
+            self.assertEqual(response.status_code, 200)
 
     def test_blocked_point_is_class_zero_with_its_land_uses(self):
         self.write(5, BLOCKED_SCORE, {"Bâtiments": 100})

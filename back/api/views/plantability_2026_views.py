@@ -12,8 +12,9 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.views.hourly_raster_views import _int_param
-from api.views.raster_tile_views import RasterTileView
+from api.services.rasters import encode_terrarium
+from api.throttling import _IpThrottle
+from api.views.tiles import RasterTileView, _int_param
 from iarbre_data.data_config import BLOCKING_SCORE, FACTORS
 from iarbre_data.management.commands.raster_to_land_use import compute_top5_land_use
 from plantability.constants import (
@@ -54,7 +55,7 @@ class Plantability2026TileView(RasterTileView):
     def render(self, data, nodata, request):
         classes = score_classes(data)
         classes[(data == nodata) | (data == BLOCKED_SCORE)] = nodata
-        return self.encode_terrarium(classes, nodata)
+        return encode_terrarium(classes, nodata)
 
 
 def factor_details(land_uses: dict[str, float]) -> dict:
@@ -90,6 +91,17 @@ def has_details_access(request) -> bool:
     return bool(password) and secrets.compare_digest(given.encode(), password.encode())
 
 
+class WrongPasswordThrottle(_IpThrottle):
+    """Password guesses only: workshop attendees share an IP and must not be limited."""
+
+    scope = "details_password"
+
+    def allow_request(self, request, view):
+        if "Authorization" not in request.headers or has_details_access(request):
+            return True
+        return super().allow_request(request, view)
+
+
 def _float_param(request, name: str) -> float:
     try:
         return float(request.query_params[name])
@@ -98,6 +110,8 @@ def _float_param(request, name: str) -> float:
 
 
 class Plantability2026PointView(APIView):
+    throttle_classes = [WrongPasswordThrottle]
+
     @method_decorator(never_cache)
     def get(self, request):
         lat = _float_param(request, "lat")
