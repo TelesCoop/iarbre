@@ -340,7 +340,9 @@ class Command(BaseCommand):
             if raster_path.exists():
                 self.stdout.write(f"{name} test raster already exists")
                 continue
-            self._write_test_raster(raster_path, np.full((len(HOURLY_RASTER_HOURS), 10, 10), value), nodata)
+            self._write_test_raster(
+                raster_path, np.full((len(HOURLY_RASTER_HOURS), 10, 10), value), nodata
+            )
             list(split_hours(raster_path))
             self.stdout.write(self.style.SUCCESS(f"> {name} test raster created"))
 

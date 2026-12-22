@@ -8,6 +8,7 @@ from pyproj import Transformer
 
 from api.constants import wms_raster_root
 
+
 def discover_layers() -> dict:
     """Discover the available WMS layers by globbing ``media/rasters/WMS/*.tif``.
 

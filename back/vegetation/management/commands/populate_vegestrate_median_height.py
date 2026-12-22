@@ -29,7 +29,9 @@ def clip_or_keep(geoms, *rect):
         return np.array([clip_or_keep(g, *rect) for g in geoms], dtype=object)
 
 
-def compute_median_heights(raster_path: str | os.PathLike, strip_height: int) -> dict[int, float]:
+def compute_median_heights(
+    raster_path: str | os.PathLike, strip_height: int
+) -> dict[int, float]:
     medians: dict[int, float] = {}
     pending: dict[int, list[np.ndarray]] = {}
 
@@ -109,7 +111,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         log_progress("Computing median height per Vegestrate polygon from raster")
-        medians = compute_median_heights(vegetation_height_raster(), options["strip_height"])
+        medians = compute_median_heights(
+            vegetation_height_raster(), options["strip_height"]
+        )
         total = Vegestrate.objects.count()
         uncovered = total - len(medians)
         log_progress(f"Saving median_height for {len(medians)} polygons")
