@@ -1,4 +1,5 @@
 from unittest import mock
+from django.core.cache import caches
 from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APISimpleTestCase
 from django.urls import reverse
@@ -19,6 +20,20 @@ class ExportScopeStoreTest(SimpleTestCase):
 
 
 class ExportScopeViewTest(APISimpleTestCase):
+    @override_settings(THROTTLE_EXEMPT_IPS=[])
+    def test_other_clients_are_refused(self):
+        token = store_export_scope({"scale": "metropole"})
+        url = reverse("dashboard-export-scope", args=[token])
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    @override_settings(THROTTLE_EXEMPT_IPS=["10.0.0.1"])
+    def test_server_ip_cannot_be_spoofed(self):
+        token = store_export_scope({"scale": "metropole"})
+        url = reverse("dashboard-export-scope", args=[token])
+        response = self.client.get(url, HTTP_X_FORWARDED_FOR="10.0.0.1, 8.8.8.8")
+        self.assertEqual(response.status_code, 403)
+
+    @override_settings(THROTTLE_EXEMPT_IPS=["127.0.0.1"])
     def test_returns_stored_scope(self):
         token = store_export_scope({"scale": "metropole"})
         url = reverse("dashboard-export-scope", args=[token])
@@ -26,12 +41,24 @@ class ExportScopeViewTest(APISimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"scale": "metropole"})
 
+    @override_settings(THROTTLE_EXEMPT_IPS=["127.0.0.1"])
     def test_unknown_token_returns_404(self):
         url = reverse("dashboard-export-scope", args=["nope"])
         self.assertEqual(self.client.get(url).status_code, 404)
 
 
 class ExportPdfViewTest(APISimpleTestCase):
+    def setUp(self):
+        caches["throttle"].clear()
+
+    def test_is_throttled(self):
+        url = reverse("dashboard-export-pdf")
+        with mock.patch(
+            "api.views.dashboard_views.render_dashboard_pdf", return_value=b"%PDF"
+        ):
+            codes = [self.client.post(url, {}).status_code for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
+
     @override_settings(PDF_EXPORT_FRONTEND_URL="")
     def test_returns_pdf(self):
         url = reverse("dashboard-export-pdf")

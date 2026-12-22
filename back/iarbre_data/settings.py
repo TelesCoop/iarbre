@@ -263,14 +263,27 @@ BACKUP_KEEP_N_DAYS = 365 * 20
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": (
         "djangorestframework_camel_case.render.CamelCaseJSONRenderer",
-        "djangorestframework_camel_case.render.CamelCaseBrowsableAPIRenderer",
     ),
     "DEFAULT_PARSER_CLASSES": (
         "djangorestframework_camel_case.parser.CamelCaseFormParser",
         "djangorestframework_camel_case.parser.CamelCaseMultiPartParser",
         "djangorestframework_camel_case.parser.CamelCaseJSONParser",
     ),
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    # Only nginx sits in front of gunicorn: trust the last X-Forwarded-For entry,
+    # the one nginx appends, so clients cannot dodge throttles by sending their own.
+    "NUM_PROXIES": 1,
+    # See api/throttling.py
+    "DEFAULT_THROTTLE_RATES": {
+        "writes": "10/minute",
+        "polygon": "30/minute",
+        "pdf_export_burst": "2/minute",
+        "pdf_export_sustained": "20/hour",
+    },
 }
+# IPs never throttled: the server's own, since the PDF export's headless browser
+# calls the API from the server for every user.
+THROTTLE_EXEMPT_IPS = config.getlist("throttling.exempt_ips", [])
 
 DECAP_CMS_AUTH = {
     "OAUTH_CLIENT_ID": config.getstr("github_oauth.client_id"),
@@ -376,4 +389,14 @@ CACHES = {
         },
         "TIMEOUT": 60 * 60 * 24 * 30 * 6,
     },
+    # Rate-limit counters (api/throttling.py). File-based so all gunicorn workers
+    # share them; in memory for tests so counters do not leak between runs.
+    "throttle": (
+        {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+        if IS_TESTING
+        else {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": "/var/tmp/django_cache_throttle",
+        }
+    ),
 }

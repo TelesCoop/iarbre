@@ -7,6 +7,7 @@ from django.core.mail import send_mail
 
 from api.models import Feedback
 from api.serializers import FeedbackSerializer
+from api.throttling import WriteThrottle
 
 from django.conf import settings
 
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 class FeedbackView(generics.CreateAPIView):
     queryset = Feedback
     serializer_class = FeedbackSerializer
+    throttle_classes = [WriteThrottle]
 
     @method_decorator(ensure_csrf_cookie)
     def post(self, request, *args, **kwargs):

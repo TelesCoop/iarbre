@@ -31,13 +31,13 @@ router = routers.DefaultRouter()
 router.register(r"cities", CityView, basename="city")
 router.register(r"iris", IrisView, basename="iris")
 
-urlpatterns = [
+# Public API, same contract as production.
+public_urlpatterns = [
     path(
         "tiles/<geolevel>/<datatype>/<zoom>/<x>/<y>.mvt",
         TileView.as_view(),
         name="retrieve-tile",
     ),
-    # Specific URLs BEFORE general catch-alls with path parameters
     path(
         "tiles/<datatype>/in-polygon/",
         ScoresInPolygonView.as_view(),
@@ -53,17 +53,6 @@ urlpatterns = [
         VegetationHeightTileView.as_view(),
         name="vegetation-height-tile",
     ),
-    path(
-        "tiles/<datatype>/<id>/",
-        TileDetailsView.as_view(),
-        name="retrieve-tile-details",
-    ),
-    path(
-        "tiles/vegetation/<int:z>/<int:x>/<int:y>.png",
-        VegetationTileView.as_view(),
-        name="retrieve-vegetation-tile",
-    ),
-    path("feedback/", FeedbackView.as_view(), name="create-feedback"),
     path("qpv/", QPVListView.as_view(), name="qpv-list"),
     path("boundaries/cities/", CityBoundaryView.as_view(), name="city-boundaries"),
     path(
@@ -76,6 +65,31 @@ urlpatterns = [
         DashboardPolygonView.as_view(),
         name="dashboard-in-polygon",
     ),
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("", include(router.urls)),
+    path("metadata/", MetadataView.as_view()),
+    path("wfs/", IArbreWFSView.as_view()),
+    path("wms/", WMSView.as_view(), name="wms"),
+    path(
+        "biosphere/land-cover-at-point/",
+        BiosphereLandCoverAtPointView.as_view(),
+        name="biosphere-land-cover-at-point",
+    ),
+]
+
+# Internal API, serves the frontend only.
+app_urlpatterns = [
+    path(
+        "tiles/<datatype>/<id>/",
+        TileDetailsView.as_view(),
+        name="retrieve-tile-details",
+    ),
+    path(
+        "tiles/vegetation/<int:z>/<int:x>/<int:y>.png",
+        VegetationTileView.as_view(),
+        name="retrieve-vegetation-tile",
+    ),
+    path("feedback/", FeedbackView.as_view(), name="create-feedback"),
     path(
         "dashboard/export-scope/<str:token>/",
         DashboardExportScopeView.as_view(),
@@ -86,20 +100,19 @@ urlpatterns = [
         DashboardExportPdfView.as_view(),
         name="dashboard-export-pdf",
     ),
-    path("dashboard/", DashboardView.as_view(), name="dashboard"),
-    path("", include(router.urls)),
-    path("health-check/", HealthCheckView.as_view(), name="health-check"),
-    path("metadata/", MetadataView.as_view()),
-    path("wfs/", IArbreWFSView.as_view()),
-    path("wms/", WMSView.as_view(), name="wms"),
     path(
         "orthophoto/<int:z>/<int:x>/<int:y>.png",
         OrthophotoTileView.as_view(),
         name="orthophoto-tile",
     ),
-    path(
-        "biosphere/land-cover-at-point/",
-        BiosphereLandCoverAtPointView.as_view(),
-        name="biosphere-land-cover-at-point",
-    ),
+]
+
+urlpatterns = [
+    path("v1/", include(public_urlpatterns)),
+    path("app/", include(app_urlpatterns)),
+    path("health-check/", HealthCheckView.as_view(), name="health-check"),
+    # Legacy aliases, kept for saved QGIS projects and shared download links.
+    path("wfs/", IArbreWFSView.as_view()),
+    path("wms/", WMSView.as_view()),
+    path("rasters/<str:raster_type>/", RasterDownloadView.as_view()),
 ]

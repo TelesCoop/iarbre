@@ -104,7 +104,7 @@ server {
         proxy_set_header   X-Forwarded-Proto $scheme;
     }
 
-    location /api/wfs/ {
+    location ~ ^/api/(v1/)?wfs/ {
         proxy_pass         http://app_servers_gisserver_{{ project_slug }};
         proxy_redirect     off;
         proxy_set_header   Host $host;
@@ -115,12 +115,12 @@ server {
 
         proxy_cache        api_cache;
         proxy_cache_valid  200 30d;
-        proxy_cache_key    "$uri$is_args$args";
+        proxy_cache_key    "$host$uri$is_args$args";
         proxy_cache_lock   on;
         add_header         X-Cache-Status $upstream_cache_status;
     }
 
-    location /api/wms/ {
+    location ~ ^/api/(v1/)?wms/ {
         proxy_pass         http://app_servers_gisserver_{{ project_slug }};
         proxy_redirect     off;
         proxy_set_header   Host $host;
@@ -130,7 +130,9 @@ server {
         proxy_set_header   X-Forwarded-Proto $scheme;
     }
 
-    location ~ ^/api/(tiles|dashboard|boundaries|rasters|cities|iris|metadata)/ {
+    # Follows the Cache-Control of the views. /api/app/ stays out of the cache:
+    # it would replay the server-only export scope to everyone.
+    location /api/v1/ {
         proxy_pass         http://app_servers_{{ project_slug }};
         proxy_redirect     off;
         proxy_set_header   Host $host;
@@ -140,8 +142,7 @@ server {
         proxy_set_header   X-Forwarded-Proto $scheme;
 
         proxy_cache        api_cache;
-        proxy_cache_valid  200 30d;
-        proxy_cache_key    "$uri$is_args$args";
+        proxy_cache_key    "$host$uri$is_args$args";
         proxy_cache_lock   on;
         proxy_cache_methods GET HEAD;
         add_header         X-Cache-Status $upstream_cache_status;

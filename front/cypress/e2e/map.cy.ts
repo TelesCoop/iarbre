@@ -10,7 +10,7 @@ describe("Map - Desktop", () => {
   beforeEach(() => {
     cy.viewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
     LocalStorageHandler.setItem("hasVisitedBefore", true)
-    cy.intercept("GET", "**/api/qpv/", { fixture: "qpv.json" }).as("qpvData")
+    cy.intercept("GET", "**/api/v1/qpv/", { fixture: "qpv.json" }).as("qpvData")
     cy.visit("/plantability/13/45.07126/5.55430")
     cy.get("@consoleInfo").should("have.been.calledWith", "cypress: map data osm loaded")
     cy.get("@consoleInfo").should(
@@ -206,7 +206,7 @@ describe("Map - Mobile", () => {
   beforeEach(() => {
     cy.viewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
     LocalStorageHandler.setItem("hasVisitedBefore", true)
-    cy.intercept("GET", "**/api/qpv/", { fixture: "qpv.json" }).as("qpvData")
+    cy.intercept("GET", "**/api/v1/qpv/", { fixture: "qpv.json" }).as("qpvData")
     cy.visit("/plantability/13/45.07126/5.55430")
     cy.get("@consoleInfo").should("have.been.calledWith", "cypress: map data osm loaded")
     cy.get("@consoleInfo").should(

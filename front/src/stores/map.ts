@@ -21,7 +21,7 @@ import {
 import { GeoLevel, DataType, MapStyle, SelectionMode, DataTypeToGeolevel } from "@/utils/enum"
 import mapStyles from "@/map/map-style.json"
 import { applyMapStyleAttributions } from "@/utils/mapStyleOptions"
-import { getFullBaseApiUrl } from "@/api"
+import { getAppApiUrl, getPublicApiUrl } from "@/api"
 import { getQPVData } from "@/services/qpvService"
 import { getCityBoundaries } from "@/services/boundaryService"
 import { getVegetationHeightAtPoint } from "@/services/vegetationService"
@@ -198,7 +198,8 @@ export const useMapStore = defineStore("map", () => {
   const loadMapStyle = (style: MapStyle): StyleSpecification => {
     const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
     const rawStyle = JSON.stringify(mapStyles[style])
-      .replace("{API_BASE_URL}", getFullBaseApiUrl())
+      .replace(/\{API_BASE_URL\}/g, getPublicApiUrl())
+      .replace(/\{APP_API_URL\}/g, getAppApiUrl())
       .replace(/\?key=\{CARTO_API_KEY\}/g, cartoApiKey ? `?key=${cartoApiKey}` : "")
     return applyMapStyleAttributions(JSON.parse(rawStyle)) as StyleSpecification
   }
@@ -589,7 +590,6 @@ export const useMapStore = defineStore("map", () => {
   }
 
   const setupSource = (map: Map, datatype: DataType, geolevel: GeoLevel) => {
-    const fullBaseApiUrl = getFullBaseApiUrl()
     const sourceId = getSourceId(datatype, geolevel)
 
     if (datatype === DataType.VEGESTRATE) {
@@ -603,7 +603,7 @@ export const useMapStore = defineStore("map", () => {
         version: version !== null ? String(version) : "",
         kind
       })
-      const tileUrl = `${fullBaseApiUrl}/tiles/vegetation/{z}/{x}/{y}.png?${params}`
+      const tileUrl = `${getAppApiUrl()}/tiles/vegetation/{z}/{x}/{y}.png?${params}`
       map.addSource(sourceId, {
         type: "raster",
         tiles: [tileUrl],
@@ -614,7 +614,7 @@ export const useMapStore = defineStore("map", () => {
       // Vector source for other data types
       const tileDataType =
         datatype === DataType.PLANTABILITY_VULNERABILITY ? DataType.PLANTABILITY : datatype
-      const tileUrl = `${fullBaseApiUrl}/tiles/${geolevel}/${tileDataType}/{z}/{x}/{y}.mvt`
+      const tileUrl = `${getPublicApiUrl()}/tiles/${geolevel}/${tileDataType}/{z}/{x}/{y}.mvt`
       map.addSource(sourceId, {
         type: "vector",
         tiles: [tileUrl],
@@ -969,13 +969,12 @@ export const useMapStore = defineStore("map", () => {
   const cadastreMouseLeaveHandlers = ref<Record<string, () => void>>({})
 
   const addCadastreLayer = (mapInstance: Map) => {
-    const fullBaseApiUrl = getFullBaseApiUrl()
     const mapId = getMapId(mapInstance)
 
     if (!mapInstance.getSource("cadastre-source")) {
       mapInstance.addSource("cadastre-source", {
         type: "vector",
-        tiles: [`${fullBaseApiUrl}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
+        tiles: [`${getPublicApiUrl()}/tiles/cadastre/cadastre/{z}/{x}/{y}.mvt`],
         minzoom: MIN_ZOOM,
         maxzoom: MAX_ZOOM - 1
       })
