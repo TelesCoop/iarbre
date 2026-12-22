@@ -82,6 +82,10 @@ server {
         alias {{ backend_static_path }};
     }
 
+    location ^~ /media/rasters/ {
+        return 404;
+    }
+
     location /media  {
         autoindex off;
         alias {{ backend_media_path }};
