@@ -53,6 +53,7 @@ class FileDownloadView(APIView):
             filename=filename,
         )
         response["Cache-Control"] = "public, max-age=3600"
+        response["X-Accel-Expires"] = "0"
         return response
 
 
@@ -96,4 +97,5 @@ class RasterDownloadView(FileDownloadView):
             filename=filename,
         )
         response["Cache-Control"] = "public, max-age=3600"
+        response["X-Accel-Expires"] = "0"
         return response
