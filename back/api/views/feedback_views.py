@@ -1,4 +1,5 @@
 from rest_framework import generics, status
+from rest_framework.throttling import AnonRateThrottle
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.core.mail import send_mail
@@ -12,6 +13,7 @@ from django.conf import settings
 class FeedbackView(generics.CreateAPIView):
     queryset = Feedback
     serializer_class = FeedbackSerializer
+    throttle_classes = [AnonRateThrottle]
 
     @method_decorator(ensure_csrf_cookie)
     def post(self, request, *args, **kwargs):

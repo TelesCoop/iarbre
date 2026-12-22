@@ -1,4 +1,5 @@
 import json
+from django.core.cache import cache
 from django.test import TestCase, Client, override_settings
 from api.models import Feedback
 
@@ -7,7 +8,8 @@ from api.models import Feedback
 class ReceiveFeedbackViewTest(TestCase):
     def setUp(self):
         self.client = Client()
-        self.url = "/api/feedback/"
+        self.url = "/api/app/feedback/"
+        cache.clear()
 
     def test_valid_feedback_submission(self):
         data = {
@@ -56,3 +58,16 @@ class ReceiveFeedbackViewTest(TestCase):
             self.url, "{invalid_json}", content_type="application/json"
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_throttle_ignores_client_supplied_forwarded_for(self):
+        statuses = [
+            self.client.post(
+                self.url,
+                json.dumps({"feedback": "Hello"}),
+                content_type="application/json",
+                HTTP_X_FORWARDED_FOR=f"1.2.3.{i}, 9.9.9.9",
+            ).status_code
+            for i in range(11)
+        ]
+
+        self.assertEqual(statuses, [201] * 10 + [429])

@@ -246,13 +246,15 @@ BACKUP_KEEP_N_DAYS = 365 * 20
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": (
         "djangorestframework_camel_case.render.CamelCaseJSONRenderer",
-        "djangorestframework_camel_case.render.CamelCaseBrowsableAPIRenderer",
     ),
     "DEFAULT_PARSER_CLASSES": (
         "djangorestframework_camel_case.parser.CamelCaseFormParser",
         "djangorestframework_camel_case.parser.CamelCaseMultiPartParser",
         "djangorestframework_camel_case.parser.CamelCaseJSONParser",
     ),
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "NUM_PROXIES": 1,
+    "DEFAULT_THROTTLE_RATES": {"anon": "10/minute"},
 }
 
 DECAP_CMS_AUTH = {

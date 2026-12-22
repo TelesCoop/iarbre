@@ -17,7 +17,7 @@ class TileViewTest(TestCase):
         )
 
     def test_valid_tile_retrieval(self):
-        url = "/api/tiles/city/test/10/512/256.mvt"
+        url = "/api/v1/tiles/city/test/10/512/256.mvt"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
@@ -25,7 +25,7 @@ class TileViewTest(TestCase):
         self.assertTrue(len(response.content) > 0)  # Has content
 
     def test_nonexistent_tile_returns_404(self):
-        url = "/api/tiles/city/test/10/999/999.mvt"
+        url = "/api/v1/tiles/city/test/10/999/999.mvt"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 404)
@@ -41,21 +41,21 @@ class TileDetailsViewTest(TestCase):
         self.tile = Tile.objects.create(id=3, geometry=square)
 
     def test_lcz_details_retrieval(self):
-        url = "/api/tiles/lcz/1/"
+        url = "/api/app/tiles/lcz/1/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("application/json", response["content-type"])
 
     def test_vulnerability_details_retrieval(self):
-        url = "/api/tiles/vulnerability/2/"
+        url = "/api/app/tiles/vulnerability/2/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("application/json", response["content-type"])
 
     def test_plantability_details_retrieval(self):
-        url = "/api/tiles/plantability/3/"
+        url = "/api/app/tiles/plantability/3/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
@@ -72,7 +72,7 @@ class TileDetailsViewTest(TestCase):
             else:
                 obj_id = self.tile.id
 
-            url = f"/api/tiles/{datatype}/{obj_id}/"
+            url = f"/api/app/tiles/{datatype}/{obj_id}/"
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
 
@@ -83,7 +83,7 @@ class TileDetailsViewTest(TestCase):
             geometry=square, details='{"plantabilityNormalizedIndice": 5, "id": 42}'
         )
 
-        url = f"/api/tiles/plantability/{tile_with_json.id}/"
+        url = f"/api/app/tiles/plantability/{tile_with_json.id}/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
@@ -99,7 +99,7 @@ class TileDetailsViewTest(TestCase):
             geometry=square, details="invalid json string"
         )
 
-        url = f"/api/tiles/plantability/{tile_with_invalid_json.id}/"
+        url = f"/api/app/tiles/plantability/{tile_with_invalid_json.id}/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)

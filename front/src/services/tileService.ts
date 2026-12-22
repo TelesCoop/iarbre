@@ -1,4 +1,4 @@
-import { useApiGet } from "@/api"
+import { useAppApiGet } from "@/api"
 import type { DataType } from "@/utils/enum"
 import type { PlantabilityData } from "@/types/plantability"
 import type { VulnerabilityData } from "@/types/vulnerability"
@@ -12,7 +12,7 @@ export const getTileDetails = async (
   PlantabilityData | VulnerabilityData | ClimateData | PlantabilityVulnerabilityData | null
 > => {
   try {
-    const req = await useApiGet(
+    const req = await useAppApiGet(
       `tiles/${dataType}/${id}/`,
       `Impossible de récupérer les informations de la tuile avec l'id ${id}`
     )

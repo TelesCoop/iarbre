@@ -17,7 +17,7 @@ import {
   getDataTypeAttributionSource
 } from "@/utils/enum"
 import mapStyles from "../../public/map/map-style.json"
-import { getFullBaseApiUrl } from "@/api"
+import { getPublicApiUrl } from "@/api"
 import { getQPVData } from "@/services/qpvService"
 import { VulnerabilityMode as VulnerabilityModeType } from "@/utils/vulnerability"
 
@@ -248,7 +248,7 @@ export const useMapStore = defineStore("map", () => {
   }
 
   const setupSource = (map: Map, datatype: DataType, geolevel: GeoLevel) => {
-    const fullBaseApiUrl = getFullBaseApiUrl()
+    const fullBaseApiUrl = getPublicApiUrl()
     const tileDataType =
       datatype === DataType.PLANTABILITY_VULNERABILITY ? DataType.PLANTABILITY : datatype
     const tileUrl = `${fullBaseApiUrl}/tiles/${geolevel}/${tileDataType}/{z}/{x}/{y}.mvt`
@@ -324,7 +324,7 @@ export const useMapStore = defineStore("map", () => {
       let newStyle: maplibregl.StyleSpecification
 
       if (mapstyle === MapStyle.CADASTRE) {
-        const fullBaseApiUrl = getFullBaseApiUrl()
+        const fullBaseApiUrl = getPublicApiUrl()
         newStyle = JSON.parse(
           JSON.stringify(mapStyles.CADASTRE).replace("{API_BASE_URL}", fullBaseApiUrl)
         ) as maplibregl.StyleSpecification
