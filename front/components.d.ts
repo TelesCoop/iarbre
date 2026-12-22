@@ -58,7 +58,6 @@ declare module 'vue' {
     EmptyMessage: typeof import('./src/components/EmptyMessage.vue')['default']
     ExpandToggle: typeof import('./src/components/toggle/ExpandToggle.vue')['default']
     ExperimentsMessage: typeof import('./src/components/ExperimentsMessage.vue')['default']
-    FeedbackBanner: typeof import('./src/components/FeedbackBanner.vue')['default']
     FeedbackForm: typeof import('./src/components/forms/FeedbackForm.vue')['default']
     FeedbackPopin: typeof import('./src/components/FeedbackPopin.vue')['default']
     FilterableLegendItem: typeof import('./src/components/map/legend/FilterableLegendItem.vue')['default']
