@@ -3,7 +3,7 @@ import type {
   DataDrivenPropertyValueSpecification,
   SourceSpecification
 } from "maplibre-gl"
-import { getFullBaseApiUrl } from "@/api"
+import { getPublicApiUrl } from "@/api"
 import { MIN_ZOOM } from "@/utils/constants"
 import { DataType, GeoLevel } from "@/utils/enum"
 import { VULNERABILITY_COLOR_MAP, VulnerabilityMode } from "@/utils/vulnerability"
@@ -170,7 +170,7 @@ export const buildDataLayer = (
 }
 
 export const hourlyRasterTileUrl = (hourlyRaster: HourlyRaster, options: DataLayerOptions) =>
-  buildTileUrl(getFullBaseApiUrl(), hourlyRaster, options.rasterHour, options.rasterYear)
+  buildTileUrl(getPublicApiUrl(), hourlyRaster, options.rasterHour, options.rasterYear)
 
 export const buildDataSource = (
   datatype: DataType,
@@ -181,7 +181,7 @@ export const buildDataSource = (
   const rasterTileUrl = hourlyRaster
     ? hourlyRasterTileUrl(hourlyRaster, options)
     : isVegestrateHeight(datatype, options)
-      ? `${getFullBaseApiUrl()}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`
+      ? `${getPublicApiUrl()}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`
       : null
 
   if (rasterTileUrl) {
@@ -196,7 +196,7 @@ export const buildDataSource = (
 
   return {
     type: "vector",
-    tiles: [`${getFullBaseApiUrl()}/tiles/${geolevel}/${tileDataType(datatype)}/{z}/{x}/{y}.mvt`],
+    tiles: [`${getPublicApiUrl()}/tiles/${geolevel}/${tileDataType(datatype)}/{z}/{x}/{y}.mvt`],
     minzoom: MIN_ZOOM
   }
 }

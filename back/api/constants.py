@@ -1,8 +1,24 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.db.models import TextChoices
+
+# Cache durations, in seconds
+ONE_HOUR = 60 * 60
+ONE_DAY = 24 * ONE_HOUR
+ONE_MONTH = 30 * ONE_DAY
 
 DEFAULT_ZOOM_LEVELS = (10, 18)
 
 ZOOM_TO_GRID_SIZE = {10: 75, 11: 50, 12: 50, 13: 20, 14: 10, 15: 10}
+
+# GeoTIFFs served as WMS layers and raster tiles, relative to MEDIA_ROOT
+WMS_RASTER_DIR = Path("rasters/WMS")
+
+
+def wms_raster_root() -> Path:
+    """Absolute WMS raster directory, resolved at call time to honor settings overrides."""
+    return Path(settings.MEDIA_ROOT) / WMS_RASTER_DIR
 
 
 class GeoLevel(TextChoices):
@@ -45,6 +61,8 @@ class FrontendDataType(TextChoices):
 
 PET_RASTERS: dict[int, str] = {2020: "PET_index_2020", 2090: "PET_index_1m_2090"}
 SHADOW_RASTER = "Shadow"
+# Hours of the day served by the hourly rasters (band = hour + 1).
+HOURLY_RASTER_HOURS = range(24)
 NETWORKS_MIN_ZOOM = 15
 NETWORKS_MAX_ZOOM = 17
 

@@ -1,10 +1,8 @@
 import time
-from pathlib import Path
 
-from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 
-from api.constants import PET_RASTERS, SHADOW_RASTER
+from api.constants import PET_RASTERS, SHADOW_RASTER, wms_raster_root
 from iarbre_data.utils.hourly_rasters import split_hours
 
 HOURLY_RASTERS = [*PET_RASTERS.values(), SHADOW_RASTER]
@@ -30,7 +28,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        wms_dir = Path(settings.MEDIA_ROOT) / "rasters/WMS"
+        wms_dir = wms_raster_root()
         sources = [wms_dir / f"{name}.tif" for name in options["names"]]
         missing = [path.name for path in sources if not path.exists()]
         if missing:

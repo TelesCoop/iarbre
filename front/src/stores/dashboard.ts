@@ -22,7 +22,11 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
   const selectedCity = computed(() => {
     if (!selectedCityCode.value) return null
-    return cities.value.find((c) => c.code === selectedCityCode.value) ?? null
+    return (
+      cities.value.find((c) => c.code === selectedCityCode.value) ??
+      dashboardData.value?.city ??
+      null
+    )
   })
 
   const hasZone = computed(() => zoneStore.drawnGeometry !== null)
