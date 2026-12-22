@@ -616,6 +616,7 @@ CULTURE_PLACES = {
     "csv": Path(__file__).resolve().parent / "data" / "culture_places.csv",
     "geojson": Path(__file__).resolve().parent / "data" / "culture_places.geojson",
     "geocoder_url": "https://photon.komoot.io/api/",
+    "station_typename": "BDTOPO_V3:equipement_de_transport",
     "geocoder_bbox": "4.65,45.55,5.15,45.95",
     # shortcut: Photon publishes no rate limit, 1 req/s borrowed from the Nominatim usage policy.
     "geocoder_delay_s": 1,

@@ -144,6 +144,7 @@ export const usePublicBuildingsOverlay = ({
       const feature = e.features?.[0]
       if (feature) selectPublicBuilding(feature.id as number)
     },
+    hoverLabel: ({ properties }) => properties.name,
     onAdded: (map) => {
       applyPublicBuildingFilters(map)
       highlightPublicBuilding(map, selectedPublicBuilding.value?.id ?? null)

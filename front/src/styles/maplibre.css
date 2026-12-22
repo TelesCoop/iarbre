@@ -125,6 +125,10 @@ button.maplibregl-ctrl-center svg {
   @apply border-0.5 border-primary-500 rounded-lg p-2.5;
 }
 
+.map-hover-label .maplibregl-popup-content {
+  @apply pointer-events-none;
+}
+
 .maplibregl-popup-close-button {
   @apply text-primary-500 rounded-full transition-colors;
   @apply top-2.5 right-2.5 text-lg w-6! h-6!;

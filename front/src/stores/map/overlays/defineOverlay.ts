@@ -1,5 +1,12 @@
 import { ref, type Ref } from "vue"
-import type { AddLayerObject, Map, MapLayerMouseEvent, SourceSpecification } from "maplibre-gl"
+import {
+  Popup,
+  type AddLayerObject,
+  type Map,
+  type MapGeoJSONFeature,
+  type MapLayerMouseEvent,
+  type SourceSpecification
+} from "maplibre-gl"
 import { getTerraDrawBeforeId } from "@/utils/mapTerraDraw"
 import { removeLayersAndSources } from "@/utils/mapIds"
 import { registerLayerInteractions, unregisterLayerInteractions } from "@/utils/mapInteractions"
@@ -15,6 +22,8 @@ export interface OverlaySpec {
   /** Layers reacting to clicks, with a pointer cursor on hover. */
   clickableLayerIds?: string[]
   onClick?: (map: Map, e: MapLayerMouseEvent) => void
+  /** Text shown next to the cursor over a clickable layer, nothing when empty. */
+  hoverLabel?: (feature: MapGeoJSONFeature) => string | null
   onAdded?: (map: Map) => void
   onRemoved?: () => void
 }
@@ -38,6 +47,22 @@ export const defineOverlay = (spec: OverlaySpec): Overlay => {
   const isVisible = ref(false)
   const clickableLayerIds = spec.clickableLayerIds ?? []
   const layerIds = spec.layers.map(({ id }) => id)
+  let hoverPopup: Popup | null = null
+
+  const showHoverLabel = (map: Map, e: MapLayerMouseEvent) => {
+    const label = e.features?.[0] && spec.hoverLabel?.(e.features[0])
+    if (!label) {
+      hoverPopup?.remove()
+      return
+    }
+    hoverPopup ??= new Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 12,
+      className: "map-hover-label"
+    })
+    hoverPopup.setLngLat(e.lngLat).setText(label).addTo(map)
+  }
 
   const add = async (map: Map) => {
     if (!map.getSource(spec.sourceId)) {
@@ -59,7 +84,11 @@ export const defineOverlay = (spec: OverlaySpec): Overlay => {
       registerLayerInteractions(map, layerId, {
         ...(onClick && { click: (e) => onClick(map, e) }),
         mouseenter: () => (map.getCanvas().style.cursor = "pointer"),
-        mouseleave: () => (map.getCanvas().style.cursor = "")
+        ...(spec.hoverLabel && { mousemove: (e) => showHoverLabel(map, e) }),
+        mouseleave: () => {
+          map.getCanvas().style.cursor = ""
+          hoverPopup?.remove()
+        }
       })
     }
 
@@ -69,6 +98,7 @@ export const defineOverlay = (spec: OverlaySpec): Overlay => {
   const remove = (map: Map) => {
     clickableLayerIds.forEach((layerId) => unregisterLayerInteractions(map, layerId))
     if (clickableLayerIds.length > 0) map.getCanvas().style.cursor = ""
+    hoverPopup?.remove()
     removeLayersAndSources(map, [...layerIds].reverse(), [spec.sourceId])
     spec.onRemoved?.()
     map.once("render", () => console.info(`cypress: ${spec.name} data removed`))

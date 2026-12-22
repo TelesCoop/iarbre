@@ -314,6 +314,19 @@ describe("Map - Desktop", () => {
     cy.location("search").should("eq", "")
   })
 
+  it("shows the name of a public building while hovering it", () => {
+    cy.mapCheckPublicBuildingsLayer(true)
+    cy.mapStore().should((store) => {
+      expect(store.mapInstancesByIds.default.isSourceLoaded("public-buildings-source")).to.eq(true)
+    })
+
+    cy.get(".maplibregl-canvas").trigger("mousemove", "center")
+    cy.get(".maplibregl-popup").should("have.text", "École Élémentaire Jean Jaurès")
+
+    cy.get(".maplibregl-canvas").trigger("mousemove", 300, 300)
+    cy.get(".maplibregl-popup").should("not.exist")
+  })
+
   it("shows the selected public building card until it is closed", () => {
     showPublicBuildingsAndSelectSchool()
 
@@ -598,6 +611,14 @@ describe("Welcome message", () => {
     cy.getBySel("welcome-click").should("be.visible").click()
     cy.getBySel("welcome-dialog").should("not.exist")
     cy.visit("/plantability/13/45.07126/5.55430")
+    cy.getBySel("welcome-dialog").should("not.exist")
+  })
+
+  it("does not show up again once closed with the cross", () => {
+    cy.get("[data-cy=welcome-dialog] [aria-label=Fermer]").click()
+    cy.getBySel("welcome-dialog").should("not.exist")
+    cy.visit("/plantability/13/45.07126/5.55430")
+    cy.getBySel("map-component").should("be.visible")
     cy.getBySel("welcome-dialog").should("not.exist")
   })
 })

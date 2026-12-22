@@ -89,8 +89,16 @@ class Command(BaseCommand):
                 cache_name="public_buildings",
                 columns=PUBLIC_BUILDINGS["bdtopo_columns"],
             ).geometry,
+            "gare": download_dbtopo(
+                PUBLIC_BUILDINGS["bdtopo_url"],
+                typename=CULTURE_PLACES["station_typename"],
+                cache_name="transport_equipments",
+                columns=["nature", "toponyme"],
+            )
+            .loc[lambda equipments: equipments.nature.str.startswith("Gare")]
+            .geometry,
         }
-        snap_distances = {"batiment": CULTURE_PLACES["snap_distance_m"], "zone": 0}
+        snap_distances = {"batiment": CULTURE_PLACES["snap_distance_m"]}
 
         buildings = []
         for place in places.itertuples():
@@ -100,7 +108,7 @@ class Command(BaseCommand):
                 self.stderr.write(f"Skipped, address not found: {label}")
                 continue
             footprint = find_footprint(
-                point, footprints[place.emprise], snap_distances[place.emprise]
+                point, footprints[place.emprise], snap_distances.get(place.emprise, 0)
             )
             if footprint is None:
                 self.stderr.write(f"No {place.emprise} found, kept as point: {label}")
@@ -135,7 +143,9 @@ class Command(BaseCommand):
             feature["properties"]["dashboard_zone"] = (
                 None if zone is None else mapping(set_precision(zone, 1e-6))
             )
-        CULTURE_PLACES["geojson"].write_text(json.dumps(collection, ensure_ascii=False))
+        CULTURE_PLACES["geojson"].write_text(
+            json.dumps(collection, indent=2, sort_keys=True) + "\n"
+        )
 
         self.stdout.write(
             self.style.SUCCESS(
