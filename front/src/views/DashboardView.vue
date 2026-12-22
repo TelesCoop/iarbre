@@ -30,7 +30,7 @@ async function initPrintScope() {
     if (stored) {
       scope = {
         scale: (stored.scale as typeof scope.scale) ?? "metropole",
-        cityCode: (stored.city_code as string) ?? null,
+        cityCode: (stored.cityCode as string) ?? null,
         geometry: (stored.geometry as ZonePolygon) ?? null
       }
     }

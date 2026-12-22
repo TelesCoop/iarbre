@@ -14,16 +14,16 @@ export interface QueryParams {
  * @returns Query string with leading '?' or empty string if no params
  *
  * @example
- * buildQueryString({ code: "69123" })
- * // Returns: "?code=69123"
+ * buildQueryString({ code: "69381" })
+ * // Returns: "?code=69381"
  *
  * @example
- * buildQueryString({ code__in: ["69123", "69001"] })
- * // Returns: "?code__in=69123,69001"
+ * buildQueryString({ code__in: ["69381", "69266"] })
+ * // Returns: "?code__in=69381,69266"
  *
  * @example
- * buildQueryString({ code: "69123", active: true })
- * // Returns: "?code=69123&active=true"
+ * buildQueryString({ code: "69381", active: true })
+ * // Returns: "?code=69381&active=true"
  */
 export function buildQueryString(params: QueryParams): string {
   const searchParams = new URLSearchParams()

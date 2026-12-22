@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { fetchShortLink, useCopyLink } from "@/composables/useShortLink"
 
-const useApiPostMock = vi.hoisted(() => vi.fn())
+const useAppApiPostMock = vi.hoisted(() => vi.fn())
 
-vi.mock("@/api", () => ({ useApiPost: useApiPostMock }))
+vi.mock("@/api", () => ({ useAppApiPost: useAppApiPostMock }))
 
 describe("fetchShortLink", () => {
   it("falls back to the full url when the short link cannot be created", async () => {
-    useApiPostMock.mockResolvedValue({ data: undefined, error: new Error("boom") })
+    useAppApiPostMock.mockResolvedValue({ data: undefined, error: new Error("boom") })
 
     await expect(fetchShortLink()).resolves.toBe(window.location.href)
   })
