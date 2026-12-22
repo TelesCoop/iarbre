@@ -1,13 +1,14 @@
 <script lang="ts" setup>
 import { useMapStore } from "@/stores/map"
 import { DataType, DataTypeToLabel } from "@/utils/enum"
+import { isHourlyRaster } from "@/utils/hourlyRaster"
 import { computed } from "vue"
 import AppSelect from "@/components/shared/AppSelect.vue"
 
 const mapStore = useMapStore()
 
 const selectedDataType = computed({
-  get: () => mapStore.selectedDataType,
+  get: () => (isHourlyRaster(mapStore.selectedDataType) ? DataType.PET : mapStore.selectedDataType),
   set: (value: DataType) => mapStore.changeDataType(value)
 })
 
@@ -17,12 +18,16 @@ const options = [
     value: DataType.PLANTABILITY
   },
   {
-    label: DataTypeToLabel[DataType.VULNERABILITY],
-    value: DataType.VULNERABILITY
+    label: DataTypeToLabel[DataType.VEGESTRATE],
+    value: DataType.VEGESTRATE
   },
   {
-    label: DataTypeToLabel[DataType.CLIMATE_ZONE],
-    value: DataType.CLIMATE_ZONE
+    label: "Confort thermique et ombre",
+    value: DataType.PET
+  },
+  {
+    label: DataTypeToLabel[DataType.VULNERABILITY],
+    value: DataType.VULNERABILITY
   },
   {
     label: DataTypeToLabel[DataType.PLANTABILITY_VULNERABILITY],
@@ -33,16 +38,8 @@ const options = [
     value: DataType.BIOSPHERE_FUNCTIONAL_INTEGRITY
   },
   {
-    label: DataTypeToLabel[DataType.VEGESTRATE],
-    value: DataType.VEGESTRATE
-  },
-  {
-    label: DataTypeToLabel[DataType.PET],
-    value: DataType.PET
-  },
-  {
-    label: DataTypeToLabel[DataType.SHADOW],
-    value: DataType.SHADOW
+    label: DataTypeToLabel[DataType.CLIMATE_ZONE],
+    value: DataType.CLIMATE_ZONE
   }
 ]
 </script>

@@ -30,7 +30,7 @@ async function initPrintScope() {
     if (stored) {
       scope = {
         scale: (stored.scale as typeof scope.scale) ?? "metropole",
-        cityCode: (stored.city_code as string) ?? null,
+        cityCode: (stored.cityCode as string) ?? null,
         geometry: (stored.geometry as ZonePolygon) ?? null
       }
     }
@@ -103,6 +103,14 @@ onMounted(() => {
   .dashboard-view-wrapper {
     margin-left: 4.5rem;
   }
+}
+
+/* The PDF renderer captures the page as soon as it is ready: nothing may
+   still be animating. Entrance animations are already skipped in print mode,
+   this is a safety net for any other transition. */
+.print-mode :deep(*) {
+  transition: none !important;
+  animation: none !important;
 }
 
 .dashboard-content {

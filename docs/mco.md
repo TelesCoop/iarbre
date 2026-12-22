@@ -10,7 +10,8 @@ Mise en production hebdomadaire le mercredi.
 | Disponibilité front + `api/health-check/` (vérifie la DB)                 | Uptime Kuma, toutes les minutes                                                                                         | Slack                               |
 | Expiration certificats TLS                                                | Uptime Kuma                                                                                                             | Slack                               |
 | Ressources serveur (CPU, disque > 95 %, restarts supervisor)              | Grafana                                                                                                                 | Slack                               |
-| Temps de réponse WFS                                                      | Grafana (dashboard, logger `wfs`)                                                                                       | Aucune                              |
+| Temps de réponse WFS                                                      | `back/logs/wfs.log` (logger `wfs`)                                                                                      | Aucune                              |
+| Usage WFS / WMS (par client)                                              | Matomo site 6, import des logs nginx chaque nuit à 03:00 (cron root, journal `back/logs/matomo_import.log`)             | Aucune                              |
 | Erreurs Django                                                            | Rollbar                                                                                                                 | Slack + email                       |
 | Parcours critiques en prod (API, WFS, tuiles de chaque calque, dashboard) | Cypress `front/cypress/prod/`, workflow `prod-smoke.yml`, quotidien 05:00 UTC + après chaque déploiement prod           | Slack                               |
 | Dépendances (pip, npm, GitHub Actions)                                    | Dependabot, PRs le lundi, mergées dans la MEP du mercredi                                                               | GitHub                              |
@@ -75,8 +76,9 @@ Environ 30min, d'abord sur ordi puis sur mobile.
 
 **SIG**
 
-- [ ] QGIS : ajouter le flux WFS (`https://carte.iarbre.fr/api/wfs/`) et charger une couche
-- [ ] QGIS : ajouter le flux WMS (`https://carte.iarbre.fr/api/wms/`)
+- [ ] QGIS : ajouter le flux WFS (`https://carte.iarbre.fr/api/v1/wfs/`) et charger une couche
+- [ ] QGIS : ajouter le flux WMS (`https://carte.iarbre.fr/api/v1/wms/`)
+- [ ] QGIS : les anciennes adresses (`/api/wfs/`, `/api/wms/`) répondent toujours
 
 **Transverse**
 
@@ -87,8 +89,8 @@ Environ 30min, d'abord sur ordi puis sur mobile.
 
 | Composant            | Version | Fin de support |
 | -------------------- | ------- | -------------- |
-| Ubuntu (serveur)     | 24.04   | avril 2029     |
-| Python               | 3.12    | octobre 2028   |
-| PostgreSQL / PostGIS | 16 / 3  | novembre 2028  |
+| Ubuntu (serveur)     | 26.04   | avril 2031     |
+| Python               | 3.14    | octobre 2030   |
+| PostgreSQL / PostGIS | 18 / 3  | novembre 2030  |
 | Django               | 5.2 LTS | avril 2028     |
-| Node.js              | 24      | avril 2028     |
+| Node.js              | 26      | avril 2029     |

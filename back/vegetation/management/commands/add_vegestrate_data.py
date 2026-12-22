@@ -1,7 +1,7 @@
 import gc
 import logging
-import fiona
 import geopandas
+import pyogrio
 import shapely
 from multiprocessing import Pool, cpu_count
 from django.contrib.gis.db.models.functions import Area, Intersection
@@ -72,22 +72,15 @@ def simplify_geom(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         raise
 
 
-def _iter_chunks(gpkg_path: str, chunk_size: int):
-    with fiona.open(gpkg_path) as f:
-        crs = f.crs
-        chunk = []
-        for feature in f:
-            chunk.append(feature)
-            if len(chunk) == chunk_size:
-                yield geopandas.GeoDataFrame.from_features(chunk, crs=crs)
-                chunk = []
-        if chunk:
-            yield geopandas.GeoDataFrame.from_features(chunk, crs=crs)
+def _iter_chunks(gpkg_path: str, chunk_size: int, total_features: int):
+    for start in range(0, total_features, chunk_size):
+        yield geopandas.read_file(
+            gpkg_path, skip_features=start, max_features=chunk_size
+        )
 
 
 def process_vegestrate_data_in_chunks(gpkg_path: str, chunk_size: int = 50000) -> None:
-    with fiona.open(gpkg_path) as f:
-        total_features = len(f)
+    total_features = pyogrio.read_info(gpkg_path, force_feature_count=True)["features"]
     log_progress(f"Total features to process: {total_features}")
 
     n_chunks = (total_features + chunk_size - 1) // chunk_size
@@ -102,7 +95,10 @@ def process_vegestrate_data_in_chunks(gpkg_path: str, chunk_size: int = 50000) -
         with Pool(processes=n_workers, maxtasksperchild=20) as pool:
             for chunk_idx, gdf_chunk in enumerate(
                 tqdm(
-                    pool.imap(simplify_geom, _iter_chunks(gpkg_path, chunk_size)),
+                    pool.imap(
+                        simplify_geom,
+                        _iter_chunks(gpkg_path, chunk_size, total_features),
+                    ),
                     total=n_chunks,
                 )
             ):

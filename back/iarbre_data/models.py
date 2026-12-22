@@ -7,6 +7,7 @@ from django.db.models import Avg
 
 from iarbre_data.settings import SRID_MAPLIBRE, SRID_DB
 from api.constants import GeoLevel, DataType
+from iarbre_data.data_config import NETWORK_KEY_BY_FACTOR
 from iarbre_data.utils.biosphere_land_cover import LandCoverClass
 from plantability.constants import (
     PLANTABILITY_NORMALIZED,
@@ -165,6 +166,24 @@ class Data(models.Model):
     factor = models.CharField(max_length=50, null=True, blank=True)
 
 
+class NetworkManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(factor__in=NETWORK_KEY_BY_FACTOR)
+
+
+class Network(Data):
+    """Buffered buried network, a ``Data`` row whose factor is in ``NETWORKS``."""
+
+    objects = NetworkManager()
+
+    class Meta:
+        proxy = True
+
+    def get_layer_properties(self):
+        """Return the network key of the factor for the MVT layer."""
+        return {"network": NETWORK_KEY_BY_FACTOR[self.factor]}
+
+
 class PublicBuilding(models.Model):
     """Public building site from IGN BD TOPO activity zones and Grand Lyon crèches."""
 
@@ -297,7 +316,7 @@ class Vegestrate(models.Model):
         max_length=20, choices=StrateChoices.choices, null=True, blank=True
     )
     surface = models.FloatField(null=True)
-    mean_height = models.FloatField(null=True, blank=True)
+    median_height = models.FloatField(null=True, blank=True)
 
     class Meta:
         indexes = [

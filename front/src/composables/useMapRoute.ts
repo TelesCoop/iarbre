@@ -4,7 +4,7 @@ import { useMapStore } from "@/stores/map"
 import { buildMapDisplayQuery } from "@/utils/mapUrlState"
 
 /**
- * Route to the map that keeps the selected basemap, overlay layers and public building categories.
+ * Route to the map that keeps the selected basemap, overlay layers, public building categories and networks.
  * Filters are left out: the map reopens on the default data type.
  */
 export function useMapRoute(): ComputedRef<RouteLocationRaw> {
@@ -16,7 +16,8 @@ export function useMapRoute(): ComputedRef<RouteLocationRaw> {
       filters: [],
       mapStyle: mapStore.selectedMapStyle,
       overlayLayers: mapStore.visibleOverlayLayers,
-      publicBuildingCategories: mapStore.selectedPublicBuildingCategories
+      publicBuildingCategories: mapStore.selectedPublicBuildingCategories,
+      networks: mapStore.selectedNetworks
     })
   }))
 }

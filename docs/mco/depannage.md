@@ -21,6 +21,15 @@ ansible-playbook backend.yml -l prod -e force_update=true
 
 Détails : [gestion des sauvegardes](../back/backend.md#gestion-des-sauvegardes-de-base-de-donnees).
 
+## Après une commande qui modifie les données
+
+Le déploiement prod/preprod vide les caches. Une commande lancée à la main sur le serveur (`populate`, `generate_mvt`, un import…) ne le fait pas : nginx garderait les anciennes réponses jusqu'à 30 jours. Ensuite :
+
+```bash
+iarbre-ctl clear_cache
+sudo find /var/cache/nginx/api -mindepth 1 -delete
+```
+
 ## API ou front indisponible (alerte Uptime Kuma)
 
 1. `sudo supervisorctl status` : `iarbre-backend` (API) et `iarbre-backend-gisserver` (WFS/WMS) doivent être `RUNNING`.
@@ -46,9 +55,8 @@ Détails : [gestion des sauvegardes](../back/backend.md#gestion-des-sauvegardes-
 
 ## WFS lent
 
-1. Dashboard Grafana WFS : repérer les requêtes à grande `bbox_area` ou gros `feature_count`.
-2. Aller voir dans le fichier `/telescoop/iarbre/backend/back/logs/wfs.log`.
-3. Le WFS tourne sur son propre gunicorn (`iarbre-backend-gisserver`) et ne bloque pas la carte. Redémarrer ce seul service si les workers sont saturés.
+1. Dans `/telescoop/iarbre/backend/back/logs/wfs.log`, repérer les requêtes à grande `bbox_area` ou gros `feature_count` (lignes `START`) et leur durée (lignes `END`).
+2. Le WFS tourne sur son propre gunicorn (`iarbre-backend-gisserver`) et ne bloque pas la carte. Redémarrer ce seul service si les workers sont saturés.
 
 ## Certificat qui expire (alerte Uptime Kuma)
 

@@ -41,7 +41,7 @@ const items = computed(() => {
 <template>
   <DashboardWidgetCard
     :subtitle="`Découpage en trois strates : haute (> 5 m), moyenne (1,5 - 5 m) et basse (< 1,5 m).`"
-    title="Inventaire stratifié de végétation existante"
+    title="Inventaire stratifié de végétation existante (Végéstrate)"
   >
     <div v-if="hasData" class="widget-body">
       <div v-for="item in items" :key="item.label" class="bar-item">
@@ -88,16 +88,9 @@ const items = computed(() => {
 
 .bar-fill {
   @apply h-full rounded-md flex items-center px-2;
-  animation: barGrow 700ms ease-out both;
 }
 
 .bar-inner-value {
   @apply text-sm font-bold whitespace-nowrap;
-}
-
-@keyframes barGrow {
-  from {
-    width: 0 !important;
-  }
 }
 </style>

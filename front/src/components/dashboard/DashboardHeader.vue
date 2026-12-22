@@ -5,6 +5,7 @@ import { RouterLink } from "vue-router"
 import AppSelect from "@/components/shared/AppSelect.vue"
 import AppBadge from "@/components/shared/AppBadge.vue"
 import MapCopyLinkButton from "@/components/map/MapCopyLinkButton.vue"
+import DashboardExportPdfButton from "@/components/dashboard/DashboardExportPdfButton.vue"
 import { useMapRoute } from "@/composables/useMapRoute"
 import { useDashboardStore } from "@/stores/dashboard"
 import type { DashboardScale } from "@/types/dashboard"
@@ -117,9 +118,10 @@ const currentLabel = computed(() => {
           <AppBadge variant="secondary">{{ areaDisplay }}</AppBadge>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="header-actions">
         <MapCopyLinkButton />
-        <RouterLink :to="mapRoute" class="back-to-map">
+        <DashboardExportPdfButton />
+        <RouterLink :to="mapRoute" aria-label="Retourner sur la carte" class="back-to-map">
           <svg
             fill="none"
             height="16"
@@ -135,7 +137,7 @@ const currentLabel = computed(() => {
             <line x1="8" x2="8" y1="2" y2="18" />
             <line x1="16" x2="16" y1="6" y2="22" />
           </svg>
-          <span>Retourner sur la carte</span>
+          <span class="hidden md:inline">Retourner sur la carte</span>
         </RouterLink>
       </div>
     </div>
@@ -172,11 +174,15 @@ const currentLabel = computed(() => {
 }
 
 .header-top {
-  @apply flex items-start justify-between mb-4;
+  @apply flex items-start justify-between gap-3 mb-4;
+}
+
+.header-actions {
+  @apply flex items-center gap-2 shrink-0;
 }
 
 .back-to-map {
-  @apply flex items-center gap-2 text-sm font-medium text-primary-600 bg-primary-50 hover:text-primary-800 transition-colors px-3 py-1.5 rounded-lg hover:bg-primary-100 shrink-0;
+  @apply flex items-center gap-2 text-xs lg:text-sm font-medium text-primary-600 bg-primary-50 hover:text-primary-800 transition-colors px-2 lg:px-3 py-1.5 rounded-lg hover:bg-primary-100 shrink-0;
 }
 
 .header-title {

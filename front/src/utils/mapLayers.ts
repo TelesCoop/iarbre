@@ -1,10 +1,10 @@
 /**
- * Style constants for overlay map layers (QPV, communes boundaries, cadastre, public buildings).
+ * Style constants for overlay map layers (QPV, communes boundaries, cadastre, public buildings, networks).
  * These constants centralise colors and widths so that visual changes
  * only need to be made in one place.
  */
 
-import { PublicBuildingCategory } from "@/utils/enum"
+import { Network, PublicBuildingCategory } from "@/utils/enum"
 
 function getCssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -80,3 +80,19 @@ export const PANORAMAX_PICTURE_STROKE_WIDTH = 1.2
 export const PANORAMAX_PICTURE_OPACITY = 0.9
 export const PANORAMAX_SELECTED_PICTURE_COLOR = getCssVar("--color-primary-900")
 export const PANORAMAX_SELECTED_PICTURE_STROKE_WIDTH = 3
+
+// ---------------------------------------------------------------------------
+// Networks
+// ---------------------------------------------------------------------------
+
+/**
+ * Colour code of buried networks used on French site markings (electricity red, heating purple),
+ * except gas: its yellow is lost in the plantability palette, blue is the hue that palette lacks.
+ */
+export const NETWORK_COLORS: Record<Network, string> = {
+  [Network.GAZ]: "#3B5BDB",
+  [Network.ENEDIS_BT]: "#E03131",
+  [Network.RCU]: "#9C36B5"
+}
+export const NETWORK_FILL_OPACITY = 0.6
+export const NETWORKS_MIN_ZOOM = 15

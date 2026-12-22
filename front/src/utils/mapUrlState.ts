@@ -5,8 +5,8 @@ import {
   DataType,
   MapStyle,
   OverlayLayer,
-  PublicBuildingCategory,
-  ALL_PUBLIC_BUILDING_CATEGORIES
+  ALL_PUBLIC_BUILDING_CATEGORIES,
+  ALL_NETWORKS
 } from "@/utils/enum"
 import { MAP_STYLE_OPTIONS } from "@/utils/mapStyleOptions"
 import { HOURLY_RASTERS } from "@/utils/hourlyRaster"
@@ -52,12 +52,23 @@ const isSelectableMapStyle = (value: string): value is MapStyle =>
 const isOverlayLayer = (value: string): value is OverlayLayer =>
   Object.values<string>(OverlayLayer).includes(value)
 
-const parsePublicBuildingCategories = (
-  rawValue: LocationQuery[string] | undefined
-): PublicBuildingCategory[] | undefined => {
+const parseSelection = <T extends string>(
+  rawValue: LocationQuery[string] | undefined,
+  all: T[]
+): T[] | undefined => {
   if (rawValue === undefined) return undefined
   const values = readQueryValues(rawValue)
-  return ALL_PUBLIC_BUILDING_CATEGORIES.filter((category) => values.includes(category))
+  return all.filter((value) => values.includes(value))
+}
+
+/** A partial selection of a visible layer, in the enum order; nothing when all are selected. */
+const writeSelection = <T extends string>(
+  selected: T[] | undefined,
+  all: T[],
+  isLayerVisible: boolean
+): string | undefined => {
+  if (!selected || selected.length === all.length || !isLayerVisible) return undefined
+  return all.filter((value) => selected.includes(value)).join(LIST_SEPARATOR)
 }
 
 export const parseMapDisplayState = (
@@ -67,7 +78,8 @@ export const parseMapDisplayState = (
   filters: parseFilters(readQueryValues(query.filters), dataType),
   mapStyle: readQueryValues(query.basemap).find(isSelectableMapStyle) ?? DEFAULT_MAP_STYLE,
   overlayLayers: readQueryValues(query.layers).filter(isOverlayLayer),
-  publicBuildingCategories: parsePublicBuildingCategories(query.buildings)
+  publicBuildingCategories: parseSelection(query.buildings, ALL_PUBLIC_BUILDING_CATEGORIES),
+  networks: parseSelection(query.networks, ALL_NETWORKS)
 })
 
 export const buildMapDisplayQuery = (state: MapDisplayState): LocationQueryRaw => {
@@ -82,15 +94,21 @@ export const buildMapDisplayQuery = (state: MapDisplayState): LocationQueryRaw =
   if (state.overlayLayers.length > 0) {
     query.layers = state.overlayLayers.join(LIST_SEPARATOR)
   }
-  const categories = state.publicBuildingCategories
-  if (
-    categories &&
-    categories.length < ALL_PUBLIC_BUILDING_CATEGORIES.length &&
+  const buildings = writeSelection(
+    state.publicBuildingCategories,
+    ALL_PUBLIC_BUILDING_CATEGORIES,
     state.overlayLayers.includes(OverlayLayer.PUBLIC_BUILDINGS)
-  ) {
-    query.buildings = ALL_PUBLIC_BUILDING_CATEGORIES.filter((category) =>
-      categories.includes(category)
-    ).join(LIST_SEPARATOR)
+  )
+  if (buildings !== undefined) {
+    query.buildings = buildings
+  }
+  const networks = writeSelection(
+    state.networks,
+    ALL_NETWORKS,
+    state.overlayLayers.includes(OverlayLayer.NETWORKS)
+  )
+  if (networks !== undefined) {
+    query.networks = networks
   }
 
   return query

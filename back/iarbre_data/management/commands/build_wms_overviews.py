@@ -1,9 +1,8 @@
 import time
-from pathlib import Path
 
-from django.conf import settings
 from django.core.management import BaseCommand
 
+from api.constants import wms_raster_root
 from iarbre_data.utils.raster_overviews import build_overviews
 
 
@@ -18,7 +17,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        wms_dir = Path(settings.MEDIA_ROOT) / "rasters/WMS"
+        wms_dir = wms_raster_root()
         for path in sorted(wms_dir.glob("*.tif")):
             start = time.monotonic()
             if build_overviews(path, force=options["force"]):

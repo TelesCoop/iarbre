@@ -1,11 +1,17 @@
 import json
 import math
+
+import mapbox_vector_tile
+import mercantile
 from django.test import TestCase, Client
 from django.core.files.base import ContentFile
-from django.contrib.gis.geos import Polygon
+from django.contrib.gis.geos import Point, Polygon
 from django.urls import reverse
+
+from api.constants import NETWORKS_MAX_ZOOM, NETWORKS_MIN_ZOOM
+from iarbre_data.data_config import NETWORKS
 from iarbre_data.settings import SRID_DB
-from iarbre_data.models import MVTTile, Tile, Lcz, Vulnerability
+from iarbre_data.models import Data, MVTTile, Tile, Lcz, Vulnerability
 
 
 class TileViewTest(TestCase):
@@ -283,3 +289,47 @@ class ScoresInPolygonViewTest(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("vertices", response.json()["error"].lower())
+
+
+class NetworksTileViewTest(TestCase):
+    def setUp(self):
+        center = Point(842000, 6519000, srid=SRID_DB)
+        for factor in [*NETWORKS.values(), "Assainissement"]:
+            Data.objects.create(geometry=center.buffer(20), factor=factor)
+        lon, lat = center.transform(4326, clone=True).coords
+        self.tile = mercantile.tile(lon, lat, 16)
+
+    def _get(self, z, x, y):
+        return self.client.get(
+            reverse("networks-tile", kwargs={"z": z, "x": x, "y": y})
+        )
+
+    def test_returns_only_mapped_networks(self):
+        response = self._get(16, self.tile.x, self.tile.y)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["content-type"], "application/x-protobuf")
+        layer = mapbox_vector_tile.decode(response.content)["networks--networks"]
+        self.assertEqual(
+            sorted(f["properties"]["network"] for f in layer["features"]),
+            sorted(NETWORKS),
+        )
+
+    def test_empty_tile(self):
+        response = self._get(16, self.tile.x + 10, self.tile.y)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"")
+
+    def test_tiles_out_of_range_return_404(self):
+        below = mercantile.parent(self.tile, zoom=NETWORKS_MIN_ZOOM - 1)
+        above = mercantile.children(self.tile, zoom=NETWORKS_MAX_ZOOM + 1)[0]
+        out_of_grid = 2**NETWORKS_MIN_ZOOM
+        for z, x, y in [
+            (below.z, below.x, below.y),
+            (above.z, above.x, above.y),
+            (NETWORKS_MIN_ZOOM, out_of_grid, 0),
+            (NETWORKS_MIN_ZOOM, 0, out_of_grid),
+        ]:
+            with self.subTest(z=z, x=x, y=y):
+                self.assertEqual(self._get(z, x, y).status_code, 404)
