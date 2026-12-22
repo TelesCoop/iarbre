@@ -122,8 +122,9 @@ class DataToRasterTestCase(TestCase):
             self.assertEqual(src.transform, self.transform_out)
 
     def test_rasterize_with_exclude(self):
-        city_geometry = self.cities[0].geometry
-        Data.objects.create(factor="Hole", geometry=city_geometry)
+        largest_city = max(self.cities, key=lambda city: city.geometry.area)
+        hole = largest_city.geometry.centroid.buffer(5)
+        Data.objects.create(factor="Hole", geometry=hole)
         minx, _, _, maxy = self.all_cities_union.total_bounds
         kwargs = dict(
             factor_name=self.factor_name,
