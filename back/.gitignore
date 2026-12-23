@@ -13,3 +13,5 @@ venv/
 .coverage
 
 *.csv
+*.xlsx
+!iarbre_data/data/culture_places.csv

@@ -4,7 +4,7 @@ import time
 import geopandas as gpd
 import pandas as pd
 import requests
-from django.core.management import BaseCommand
+from django.core.management import BaseCommand, CommandError
 from requests.adapters import HTTPAdapter
 from shapely import set_precision
 from shapely.geometry import Point, Polygon, mapping
@@ -14,8 +14,8 @@ from api.services.polygon import MAX_POLYGON_AREA_M2, MAX_VERTICES
 from iarbre_data.data_config import CULTURE_PLACES, PUBLIC_BUILDINGS
 from iarbre_data.models import PublicBuilding
 from iarbre_data.settings import SRID_DB, SRID_DOWNLOADED_DATA
+from iarbre_data.utils.culture_listing import extract_places
 from iarbre_data.utils.download import download_dbtopo
-
 
 session = requests.Session()
 session.headers["User-Agent"] = "iarbre-culture-importer/1.0"
@@ -27,21 +27,26 @@ session.mount(
 )
 
 
-def geocode(address: str) -> Point | None:
-    """Geocode with Photon restricted to the Lyon area, like the front geocoder."""
-    time.sleep(CULTURE_PLACES["geocoder_delay_s"])
-    response = session.get(
-        CULTURE_PLACES["geocoder_url"],
-        params={"q": address, "bbox": CULTURE_PLACES["geocoder_bbox"], "limit": 1},
-        timeout=30,
-    )
+def fetch_first_feature(url: str, params: dict) -> dict | None:
+    response = session.get(url, params={**params, "limit": 1}, timeout=30)
     response.raise_for_status()
-    features = response.json()["features"]
-    if not features:
+    return next(iter(response.json()["features"]), None)
+
+
+def geocode(address: str) -> Point | None:
+    """Geocode with IGN when it knows the house number, else with Photon, better on named places."""
+    feature = fetch_first_feature(CULTURE_PLACES["ign_geocoder_url"], {"q": address})
+    if feature is None or feature["properties"]["type"] != "housenumber":
+        time.sleep(CULTURE_PLACES["geocoder_delay_s"])
+        feature = fetch_first_feature(
+            CULTURE_PLACES["geocoder_url"],
+            {"q": address, "bbox": CULTURE_PLACES["geocoder_bbox"]},
+        )
+    if feature is None:
         return None
     return (
         gpd.GeoSeries(
-            [Point(features[0]["geometry"]["coordinates"])], crs=SRID_DOWNLOADED_DATA
+            [Point(feature["geometry"]["coordinates"])], crs=SRID_DOWNLOADED_DATA
         )
         .to_crs(SRID_DB)
         .iloc[0]
@@ -75,11 +80,29 @@ def dashboard_zone(footprint, buffer_m: float) -> Polygon | None:
 
 class Command(BaseCommand):
     help = (
-        "Write the curated culture places to a GeoJSON file served by the showcase. "
+        "Extract the culture places of the listing to a CSV file, then locate them in the "
+        "GeoJSON file served by the showcase. Without the listing, reuse the tracked CSV. "
         "No database write: the showcase shares the preprod database."
     )
 
+    def write_csv(self):
+        if not CULTURE_PLACES["listing"].exists():
+            self.stderr.write(
+                f"No listing at {CULTURE_PLACES['listing']}, CSV not updated"
+            )
+            return
+        try:
+            places, skipped = extract_places(
+                pd.read_excel(CULTURE_PLACES["listing"]), CULTURE_PLACES["corrections"]
+            )
+        except ValueError as error:
+            raise CommandError(error) from error
+        for cell in skipped:
+            self.stderr.write(f"Skipped from the listing: {cell}")
+        places.to_csv(CULTURE_PLACES["csv"], index=False)
+
     def handle(self, *args, **options):
+        self.write_csv()
         places = pd.read_csv(CULTURE_PLACES["csv"])
         footprints = {
             "batiment": download_dbtopo(PUBLIC_BUILDINGS["bdtopo_url"]).geometry,

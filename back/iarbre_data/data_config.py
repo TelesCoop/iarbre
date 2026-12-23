@@ -613,8 +613,11 @@ PUBLIC_BUILDINGS = {
 }
 
 CULTURE_PLACES = {
+    "listing": Path(__file__).resolve().parents[1]
+    / "2027.01.07_listing_adaptation_final.xlsx",
     "csv": Path(__file__).resolve().parent / "data" / "culture_places.csv",
     "geojson": Path(__file__).resolve().parent / "data" / "culture_places.geojson",
+    "ign_geocoder_url": "https://data.geopf.fr/geocodage/search",
     "geocoder_url": "https://photon.komoot.io/api/",
     "station_typename": "BDTOPO_V3:equipement_de_transport",
     "geocoder_bbox": "4.65,45.55,5.15,45.95",
@@ -624,4 +627,213 @@ CULTURE_PLACES = {
     "snap_distance_m": 20,
     # Buffer around the footprint for the dashboard zone, requested by the showcase owner.
     "dashboard_buffer_m": 100,
+    "corrections": [
+        {
+            "structure": "Airt de famille",
+            "contains": "Perrache",
+            "values": {
+                "lieu": "Centre d'échanges de Perrache (niveau 4)",
+                "adresse": "Gare de Lyon-Perrache 69002 Lyon",
+                "emprise": "gare",
+            },
+        },
+        {
+            "structure": "Archives municipales de Lyon",
+            "contains": "Occupation",
+            "values": {"lieu": "Archives municipales"},
+        },
+        {
+            "structure": "Arty Farty (Nuits Sonores)",
+            "contains": "Hotel 71",
+            "values": {"lieu": "Hotel 71"},
+        },
+        {
+            "structure": "Arty Farty (Nuits Sonores)",
+            "contains": "Le Sucre",
+            "values": {
+                "structure": "Arty Farty (Nuits Sonores) / Le Sucre",
+                "lieu": "Le Sucre (rooftop, club)",
+            },
+        },
+        {
+            "structure": "Arty Farty (Nuits Sonores)",
+            "contains": "Les Grandes Locos",
+            "values": {
+                "lieu": "Les Grandes Locos (festival)",
+                "adresse": "25 ter quai Pierre Semard 69350 La Mulatière",
+                "emprise": "zone",
+            },
+        },
+        {
+            "structure": "Bibliothèque Municipale de Lyon",
+            "contains": "BML",
+            "values": {"lieu": "Bibliothèque de la Part-Dieu"},
+        },
+        {
+            "structure": "Cie Arrangement Provisoire",
+            "contains": "Bureaux administratifs",
+            "values": {"lieu": "Bureaux et stockage (Grandes Locos)"},
+        },
+        {
+            "structure": "Conservatoire Musique & Danse de Sainte Foy les Lyon",
+            "contains": "92 chemin des fonts",
+            "values": {
+                "lieu": "Site du Vallon",
+                "adresse": "92 chemin des Fonts 69110 Sainte-Foy-lès-Lyon",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "Conservatoire Musique & Danse de Sainte Foy les Lyon",
+            "contains": "24 rue de Chavril",
+            "values": {
+                "lieu": "Site Schuman",
+                "adresse": "24 rue de Chavril 69110 Sainte-Foy-lès-Lyon",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "Conservatoire Musique & Danse de Sainte Foy les Lyon",
+            "contains": "20 rue Chatelain",
+            "values": {
+                "lieu": "Espace culturel Jean Salles",
+                "adresse": "20 rue Châtelain 69110 Sainte-Foy-lès-Lyon",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "Conservatoire Musique & Danse de Sainte Foy les Lyon",
+            "contains": "25 rue Ste Barbe",
+            "values": {
+                "lieu": "L'Ellipse",
+                "adresse": "25 rue Sainte-Barbe 69110 Sainte-Foy-lès-Lyon",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "Festival Fêtes Escales",
+            "contains": "Parc Louis Dupic",
+            "values": {
+                "lieu": "Parc Louis Dupic (festival)",
+                "adresse": "Parc Louis Dupic 69200 Vénissieux",
+                "emprise": "zone",
+            },
+        },
+        {
+            "structure": "Festival Fêtes Escales",
+            "contains": "hôtel de ville",
+            "values": {"lieu": "Hôtel de ville (bureaux)"},
+        },
+        {
+            "structure": "Festival Fêtes Escales",
+            "contains": "réserve festival",
+            "values": {"lieu": "Réserve du festival"},
+        },
+        {
+            "structure": "La Mouche - Théâtre et Cinéma",
+            "contains": "Place des basses barolles",
+            "values": {
+                "lieu": "Place des Basses Barolles (Les Météores)",
+                "adresse": "Place des Basses Barolles 69230 Saint-Genis-Laval",
+                "emprise": "zone",
+            },
+        },
+        {
+            "structure": "La Mouche - Théâtre et Cinéma",
+            "contains": "69 rue des Collonges",
+            "values": {
+                "lieu": "Rue des Collonges (Les Météores)",
+                "adresse": "69 rue des Collonges 69230 Saint-Genis-Laval",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "La Mouche - Théâtre et Cinéma",
+            "contains": "Parc de Beauregard",
+            "values": {
+                "lieu": "Parc de Beauregard (Les Météores)",
+                "adresse": "Parc de Beauregard 69230 Saint-Genis-Laval",
+                "emprise": "zone",
+            },
+        },
+        {
+            "structure": "Le Karavan Théâtre",
+            "contains": "50 rue de la République",
+            "values": {
+                "structure": "Le Karavan Théâtre / Atelier municipal de couture de Chassieu"
+            },
+        },
+        {
+            "structure": "Le Nid de Poule",
+            "contains": "Amphithéâtre",
+            "values": {
+                "lieu": "Amphithéâtre des Trois Gaules (festival)",
+                "adresse": "Amphithéâtre des Trois Gaules 69001 Lyon",
+                "emprise": "zone",
+            },
+        },
+        {
+            "structure": "Les Subsistances",
+            "contains": "fourragère",
+            "values": {"lieu": "La Fourragère (stockage)"},
+        },
+        {
+            "structure": "Médiathèque Jacques Brel",
+            "contains": "Médiathèque jacques Brel",
+            "values": {
+                "lieu": "Médiathèque Jacques Brel",
+                "adresse": "Médiathèque Jacques Brel 69250 Neuville-sur-Saône",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "Médiathèque Jacques Brel",
+            "contains": "Parc Ombreval",
+            "values": {
+                "lieu": "Parc d'Ombreval",
+                "adresse": "Parc d'Ombreval 69250 Neuville-sur-Saône",
+                "emprise": "zone",
+            },
+        },
+        {
+            "structure": "Médiathèque Jacques Brel",
+            "contains": "Espace Jean Vilar",
+            "values": {
+                "lieu": "Espace Jean Vilar",
+                "adresse": "Espace Jean Vilar 69250 Neuville-sur-Saône",
+                "emprise": "batiment",
+            },
+        },
+        {
+            "structure": "MJC Monplaisir",
+            "contains": "le Karbone",
+            "values": {"lieu": "MJC et salle Le Karbone"},
+        },
+        {
+            "structure": "Musée d’art contemporain de Lyon",
+            "contains": "81 quai Charles de Gaulle",
+            "values": {"lieu": "Musée d'art contemporain"},
+        },
+        {
+            "structure": "Pôle des musées d'histoires et sociétés - Gadagne/Musée Malartre",
+            "contains": "Gadagne",
+            "values": {
+                "lieu": "Gadagne (musée d'histoire de Lyon et musée des arts de la marionnette)"
+            },
+        },
+        {
+            "structure": "Théâtre de la Renaissance",
+            "contains": "7 rue Orsel",
+            "values": {"lieu": "Théâtre de la Renaissance"},
+        },
+        {
+            "structure": "Théâtre de la Renaissance",
+            "contains": "Bac à Traille",
+            "values": {
+                "lieu": "Bac à Traille",
+                "adresse": "Place de la Convention 69600 Oullins-Pierre-Bénite",
+                "emprise": "batiment",
+            },
+        },
+    ],
 }
