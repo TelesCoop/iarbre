@@ -35,12 +35,15 @@ INSTALLED_APPS = [
 
 DECAP_CMS_AUTH = {
     "OAUTH_CLIENT_ID": "<public application client id>",
-    "OAUTH_CLIENT_SECRET": "<private application client secret>"
-    "SCOPE": "repo,user"
+    "OAUTH_CLIENT_SECRET": "<private application client secret>",
+    "SCOPE": "repo,user",
+    "ALLOWED_ORIGINS": ["https://<your CMS website>"],
 }
 ```
 
 ⚠️ `OAUTH_CLIENT_SECRET` should not be publicly disclosed.
+
+`ALLOWED_ORIGINS` lists the websites hosting the CMS: the Github token is only sent to them.
 
 - Define this environment variable:
 

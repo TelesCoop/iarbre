@@ -2,7 +2,9 @@
   <body>
     <script>
       (function () {
+        const allowedOrigins = {{ allowed_origins | safe }};
         function recieveMessage(e) {
+          if (!allowedOrigins.includes(e.origin)) return;
           console.log("recieveMessage %o", e);
           // send message to main window with da app
           const provider = "github"

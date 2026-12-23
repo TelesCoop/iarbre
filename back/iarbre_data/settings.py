@@ -319,6 +319,7 @@ DECAP_CMS_AUTH = {
     "OAUTH_CLIENT_ID": config.getstr("github_oauth.client_id"),
     "OAUTH_CLIENT_SECRET": config.getstr("github_oauth.client_secret"),
     "SCOPE": "repo,user",
+    "ALLOWED_ORIGINS": ["https://iarbre.fr", "https://preprod.iarbre.fr"],
 }
 
 # For macOS/Windows users, we need to set the GDAL_LIBRARY_PATH and GEOS_LIBRARY_PATH to the path of the libraries
