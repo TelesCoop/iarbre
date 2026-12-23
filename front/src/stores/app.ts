@@ -11,6 +11,8 @@ export const useAppStore = defineStore("app", () => {
     [Drawer.MAP_SCORES]: false
   })
   const sidePanelVisible = ref(true)
+  /** The map side panel lists the culture places instead of the layers and context data. */
+  const culturePlacesListVisible = ref(false)
   const feedbackVisible = ref(false)
 
   const isMobile = computed(() => windowWidth.value < convertRemToPx(Breakpoint.SM))
@@ -46,6 +48,7 @@ export const useAppStore = defineStore("app", () => {
     windowWidth,
     drawerVisible,
     sidePanelVisible,
+    culturePlacesListVisible,
     feedbackVisible,
     isMobile,
     isMobileOrTablet,

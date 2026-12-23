@@ -1,6 +1,6 @@
 import type { Map, MapLayerMouseEvent, PointLike } from "maplibre-gl"
 
-type LayerEvent = "click" | "mouseenter" | "mouseleave"
+type LayerEvent = "click" | "mouseenter" | "mousemove" | "mouseleave"
 export type LayerInteractions = Partial<Record<LayerEvent, (e: MapLayerMouseEvent) => void>>
 
 const registeredInteractions = new WeakMap<Map, Record<string, LayerInteractions>>()

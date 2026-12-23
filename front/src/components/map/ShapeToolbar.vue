@@ -89,6 +89,7 @@ const panelTitle = computed(() =>
 )
 
 const contextHint = computed(() => {
+  if (mapStore.isPlaceZone) return "Cliquez un autre lieu pour changer de zone"
   if (state.value === "editing") {
     // A circle is moved as a whole; other shapes have draggable vertices.
     return mapStore.selectionMode === SelectionMode.CIRCLE

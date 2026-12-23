@@ -18,6 +18,21 @@ export const computePolygonAreaM2 = (ring: number[][]): number => {
   return Math.abs((total * EARTH_RADIUS_M * EARTH_RADIUS_M) / 2)
 }
 
+const positions = (coordinates: unknown): GeoJSON.Position[] =>
+  typeof (coordinates as unknown[])[0] === "number"
+    ? [coordinates as GeoJSON.Position]
+    : (coordinates as unknown[]).flatMap(positions)
+
+/** [west, south, east, north] of a geometry, for maplibre fitBounds. */
+export const geometryBounds = (
+  geometry: Exclude<GeoJSON.Geometry, GeoJSON.GeometryCollection>
+): [number, number, number, number] => {
+  const all = positions(geometry.coordinates)
+  const lngs = all.map(([lng]) => lng)
+  const lats = all.map(([, lat]) => lat)
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)]
+}
+
 const areaFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 })
 const km2Formatter = new Intl.NumberFormat("fr-FR", {
   minimumFractionDigits: 2,

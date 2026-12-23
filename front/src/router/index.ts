@@ -57,7 +57,7 @@ const router = createRouter({
         return {
           name: "mapWithUrlParams",
           params: {
-            dataType: DataType.PLANTABILITY,
+            dataType: DEFAULT_MAP_PARAMS.dataType,
             zoom,
             lat: parseFloat(lat as string).toFixed(5),
             lng: parseFloat(lng as string).toFixed(5)

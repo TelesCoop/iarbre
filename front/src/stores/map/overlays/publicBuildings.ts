@@ -4,8 +4,9 @@ import {
   getPublicBuildingsData,
   type PublicBuildingProperties
 } from "@/services/publicBuildingService"
-import { ALL_PUBLIC_BUILDING_CATEGORIES, PublicBuildingCategory, SelectionMode } from "@/utils/enum"
+import { ALL_PUBLIC_BUILDING_CATEGORIES, PublicBuildingCategory } from "@/utils/enum"
 import {
+  PUBLIC_BUILDING_BORDER_COLOR,
   PUBLIC_BUILDING_BORDER_WIDTH,
   PUBLIC_BUILDING_CIRCLE_RADIUS,
   PUBLIC_BUILDING_CIRCLE_STROKE_COLOR,
@@ -33,13 +34,14 @@ const publicBuildingColor = [
 
 interface PublicBuildingsOverlayOptions {
   mapInstances: () => Map[]
-  selectionMode: Ref<SelectionMode>
-  onBuildingSelected: () => void
+  /** Clicks select a building in point mode, and over a place zone to switch place. */
+  canSelect: Ref<boolean>
+  onBuildingSelected: (building: PublicBuildingProperties) => void
 }
 
 export const usePublicBuildingsOverlay = ({
   mapInstances,
-  selectionMode,
+  canSelect,
   onBuildingSelected
 }: PublicBuildingsOverlayOptions) => {
   const selectedPublicBuildingCategories = ref<PublicBuildingCategory[]>(
@@ -84,6 +86,14 @@ export const usePublicBuildingsOverlay = ({
     return data
   }
 
+  /** Select by id, reading the fetched feature: the map stringifies nested properties. */
+  const selectPublicBuilding = async (id: number) => {
+    const feature = (await fetchPublicBuildings())?.features.find((f) => f.id === id)
+    if (!feature) return
+    selectedPublicBuilding.value = { id, ...feature.properties }
+    onBuildingSelected(feature.properties)
+  }
+
   watch(
     () => selectedPublicBuilding.value?.id ?? null,
     (featureId) => {
@@ -112,7 +122,7 @@ export const usePublicBuildingsOverlay = ({
         type: "line",
         source: SOURCE_ID,
         paint: {
-          "line-color": publicBuildingColor,
+          "line-color": PUBLIC_BUILDING_BORDER_COLOR,
           "line-width": PUBLIC_BUILDING_BORDER_WIDTH
         }
       },
@@ -130,15 +140,11 @@ export const usePublicBuildingsOverlay = ({
     ],
     clickableLayerIds: [FILL_LAYER, POINT_LAYER],
     onClick: (_map, e) => {
-      if (selectionMode.value !== SelectionMode.POINT) return
+      if (!canSelect.value) return
       const feature = e.features?.[0]
-      if (!feature) return
-      onBuildingSelected()
-      selectedPublicBuilding.value = {
-        id: feature.id as number,
-        ...(feature.properties as PublicBuildingProperties)
-      }
+      if (feature) selectPublicBuilding(feature.id as number)
     },
+    hoverLabel: ({ properties }) => properties.name,
     onAdded: (map) => {
       applyPublicBuildingFilters(map)
       highlightPublicBuilding(map, selectedPublicBuilding.value?.id ?? null)
@@ -169,6 +175,8 @@ export const usePublicBuildingsOverlay = ({
     overlay,
     selectedPublicBuildingCategories,
     selectedPublicBuilding,
+    selectPublicBuilding,
+    fetchPublicBuildings,
     clearPublicBuildingSelection,
     togglePublicBuildingCategory
   }

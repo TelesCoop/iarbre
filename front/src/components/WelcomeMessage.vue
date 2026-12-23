@@ -72,7 +72,7 @@ const openExperiments = () => {
     modal
     data-cy="welcome-dialog"
     :closable="true"
-    @update:visible="isVisible = $event"
+    @update:visible="closeWelcome"
   >
     <div class="flex flex-col gap-4 bg-white">
       <div class="space-y-4">

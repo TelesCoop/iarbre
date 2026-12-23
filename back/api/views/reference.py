@@ -2,31 +2,20 @@
 
 import json
 
-from django.contrib.gis.db.models.functions import AsGeoJSON, Transform
 from django.contrib.gis.serializers import geojson
 from django.utils.decorators import method_decorator
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, mixins, viewsets
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from api.http_cache import http_cache
 from api.filters import CityFilterSet, IrisFilterSet
 from api.schema import GEOJSON_FEATURE_COLLECTION, TAG_REFERENCE, TAG_MAP_LAYERS
 from api.serializers.serializers import CitySerializer, IrisSerializer
-from iarbre_data.models import City, Data, Iris, PublicBuilding
-from iarbre_data.settings import SRID_DOWNLOADED_DATA
-
-COORDINATES_PRECISION = 6
-PUBLIC_BUILDING_PROPERTIES = (
-    "name",
-    "category",
-    "nature",
-    "nature_detaillee",
-    "student_count",
-    "education_priority",
-    "capacity",
-)
+from iarbre_data.data_config import CULTURE_PLACES
+from iarbre_data.models import City, Data, Iris
 
 
 def _geojson_response(queryset, fields) -> Response:
@@ -148,24 +137,9 @@ class QPVListView(generics.ListAPIView):
     ),
     responses=GEOJSON_FEATURE_COLLECTION,
 )
-class PublicBuildingListView(generics.ListAPIView):
-    def get_queryset(self):
-        return PublicBuilding.objects.annotate(
-            geojson=AsGeoJSON(
-                Transform("geometry", SRID_DOWNLOADED_DATA),
-                precision=COORDINATES_PRECISION,
-            )
-        ).values("id", "geojson", *PUBLIC_BUILDING_PROPERTIES)
+class PublicBuildingListView(APIView):
+    """Showcase: serves the culture places file, the preprod database is shared."""
 
     @method_decorator(http_cache())
     def get(self, request, *args, **kwargs):
-        features = [
-            {
-                "type": "Feature",
-                "id": row["id"],
-                "geometry": json.loads(row["geojson"]),
-                "properties": {key: row[key] for key in PUBLIC_BUILDING_PROPERTIES},
-            }
-            for row in self.get_queryset()
-        ]
-        return Response({"type": "FeatureCollection", "features": features})
+        return Response(json.loads(CULTURE_PLACES["geojson"].read_text()))

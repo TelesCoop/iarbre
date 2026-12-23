@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { computePolygonAreaM2, formatArea } from "@/utils/geo"
+import { computePolygonAreaM2, formatArea, geometryBounds } from "@/utils/geo"
 
 describe("computePolygonAreaM2", () => {
   it("returns 0 for a ring with fewer than 3 points", () => {
@@ -49,5 +49,39 @@ describe("formatArea", () => {
   it("switches to km² at the threshold, stays in m² just below", () => {
     expect(formatArea(10000).endsWith("km²")).toBe(true)
     expect(formatArea(9999).endsWith("m²")).toBe(true)
+  })
+})
+
+describe("geometryBounds", () => {
+  it("returns the point itself for a point", () => {
+    expect(geometryBounds({ type: "Point", coordinates: [4.8, 45.7] })).toEqual([
+      4.8, 45.7, 4.8, 45.7
+    ])
+  })
+
+  it("covers every ring of a multipolygon", () => {
+    expect(
+      geometryBounds({
+        type: "MultiPolygon",
+        coordinates: [
+          [
+            [
+              [4.8, 45.7],
+              [4.81, 45.7],
+              [4.8, 45.71],
+              [4.8, 45.7]
+            ]
+          ],
+          [
+            [
+              [4.9, 45.6],
+              [4.91, 45.6],
+              [4.9, 45.62],
+              [4.9, 45.6]
+            ]
+          ]
+        ]
+      })
+    ).toEqual([4.8, 45.6, 4.91, 45.71])
   })
 })

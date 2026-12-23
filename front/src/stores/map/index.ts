@@ -1,10 +1,10 @@
-import { markRaw, ref, watch } from "vue"
+import { computed, markRaw, ref, watch } from "vue"
 import { defineStore } from "pinia"
 import { Map } from "maplibre-gl"
 import { useMapFilters } from "@/composables/useMapFilters"
 import { useContextData } from "@/composables/useContextData"
 import { MAX_ZOOM, MIN_ZOOM, DEFAULT_MAP_STYLE } from "@/utils/constants"
-import { DataType, MapStyle, DataTypeToGeolevel } from "@/utils/enum"
+import { DataType, MapStyle, DataTypeToGeolevel, SelectionMode } from "@/utils/enum"
 import { loadMapStyle } from "@/utils/mapStyleOptions"
 import { VulnerabilityMode as VulnerabilityModeType } from "@/utils/vulnerability"
 import {
@@ -50,7 +50,15 @@ export const useMapStore = defineStore("map", () => {
     restoreOverlays,
     zoomInAtLeastTo,
     ...overlayLayersApi
-  } = useOverlayLayers(mapInstances, selectionMode)
+  } = useOverlayLayers(
+    mapInstances,
+    computed(
+      () => selectionMode.value === SelectionMode.POINT || shapeSelectionApi.isPlaceZone.value
+    ),
+    ({ dashboardZone }) => {
+      if (dashboardZone) shapeSelectionApi.drawZone(dashboardZone)
+    }
+  )
 
   const {
     clearAllFilters,

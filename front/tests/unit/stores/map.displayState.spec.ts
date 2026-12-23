@@ -3,13 +3,18 @@ import { setActivePinia, createPinia } from "pinia"
 import type { PanoramaxPicture } from "maplibre-gl-panoramax"
 import { useMapStore } from "@/stores/map"
 import { getQPVData } from "@/services/qpvService"
-import { getPublicBuildingsData } from "@/services/publicBuildingService"
+import {
+  getPublicBuildingsData,
+  type PublicBuildingProperties
+} from "@/services/publicBuildingService"
 import {
   DataType,
   MapStyle,
   PublicBuildingCategory,
-  ALL_PUBLIC_BUILDING_CATEGORIES
+  ALL_PUBLIC_BUILDING_CATEGORIES,
+  SelectionMode
 } from "@/utils/enum"
+import type { ZonePolygon } from "@/stores/zone"
 import { CADASTRE_DEFAULT_FILL_OPACITY } from "@/utils/mapLayers"
 
 type LayerHandler = (e: unknown) => void
@@ -147,12 +152,20 @@ describe("map store display state", () => {
     })
   })
 
-  it("fetches the public buildings once when the layer is shown again", async () => {
+  it("shows the public buildings from the start, without listing them in the URL state", () => {
+    const store = useMapStore()
+    store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+
+    expect(store.showPublicBuildingsLayer).toBe(true)
+    expect(store.visibleOverlayLayers).toEqual([])
+  })
+
+  it("fetches the public buildings once for the map and the culture places list", async () => {
     vi.mocked(getPublicBuildingsData).mockResolvedValue({ type: "FeatureCollection", features: [] })
     const store = useMapStore()
     store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
 
-    await store.togglePublicBuildingsLayer()
+    await store.fetchPublicBuildings()
     await store.togglePublicBuildingsLayer()
     await store.togglePublicBuildingsLayer()
 
@@ -167,16 +180,32 @@ describe("map store display state", () => {
         features: [{ properties: { parcel_id: parcelId, section: "AB", numero: "12" } }]
       })
 
-    const clickPublicBuilding = () =>
-      createdMaps[0].layerHandlers["click:public-buildings-fill"]({
-        point: { x: 0, y: 0 },
-        features: [{ id: 7, properties: { category: PublicBuildingCategory.SANTE } }]
-      })
+    const DASHBOARD_ZONE: ZonePolygon = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [4.8, 45.7],
+          [4.81, 45.7],
+          [4.81, 45.71],
+          [4.8, 45.7]
+        ]
+      ]
+    }
+
+    const publicBuilding = (id: number, dashboardZone: ZonePolygon | null = null) => ({
+      type: "Feature" as const,
+      id,
+      geometry: { type: "Point" as const, coordinates: [4.8, 45.7] },
+      properties: {
+        category: PublicBuildingCategory.CULTURE,
+        dashboardZone
+      } as PublicBuildingProperties
+    })
 
     beforeEach(() => {
       vi.mocked(getPublicBuildingsData).mockResolvedValue({
         type: "FeatureCollection",
-        features: []
+        features: [publicBuilding(7), publicBuilding(8, DASHBOARD_ZONE)]
       })
     })
 
@@ -213,16 +242,44 @@ describe("map store display state", () => {
       const store = useMapStore()
       store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
       await store.toggleCadastreLayer()
-      await store.togglePublicBuildingsLayer()
 
       clickParcel("P1")
-      clickPublicBuilding()
+      await store.selectPublicBuilding(7)
       expect(store.selectedPublicBuilding?.id).toBe(7)
       expect(store.selectedCadastreParcel).toBeNull()
 
       clickParcel("P2")
       expect(store.selectedCadastreParcel?.parcelId).toBe("P2")
       expect(store.selectedPublicBuilding).toBeNull()
+    })
+
+    it("selecting a culture place draws its dashboard zone as a finished shape", async () => {
+      const store = useMapStore()
+      store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+
+      await store.selectPublicBuilding(8)
+
+      expect(store.selectedPublicBuilding?.id).toBe(8)
+      expect(store.selectionMode).toBe(SelectionMode.POLYGON)
+      expect(store.drawingState).toBe("editing")
+      expect(store.isPlaceZone).toBe(true)
+    })
+
+    it("keeps the place zone on a map click and lets another place be clicked", async () => {
+      const store = useMapStore()
+      store.initMap("default", DataType.PLANTABILITY, DEFAULT_DISPLAY)
+      await store.togglePublicBuildingsLayer()
+      await store.togglePublicBuildingsLayer()
+      await store.selectPublicBuilding(8)
+
+      store.handleEditingMapClick({ point: { x: 0, y: 0 } })
+      expect(store.drawingState).toBe("editing")
+
+      createdMaps[0].layerHandlers["click:public-buildings-fill"]({
+        point: { x: 0, y: 0 },
+        features: [{ id: 7, properties: {} }]
+      })
+      await vi.waitFor(() => expect(store.selectedPublicBuilding?.id).toBe(7))
     })
   })
 })
