@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue"
-import type { Map, MapGeoJSONFeature, RasterDEMTileSource } from "maplibre-gl"
+import type { Map, MapGeoJSONFeature, Marker, RasterDEMTileSource } from "maplibre-gl"
 import { DEFAULT_MAP_CENTER } from "@/utils/constants"
 import { DataType, DataTypeToGeolevel, GeoLevel, SelectionMode } from "@/utils/enum"
 import { getVegetationHeightAtPoint } from "@/services/vegetationService"
@@ -25,10 +25,11 @@ import {
 import {
   clearSelectionHighlight,
   drawClickMarker,
-  hasClickMarker,
   highlightSelection,
   removeClickMarker
 } from "@/utils/mapSelection"
+import { createPointPin } from "@/utils/pointPin"
+import { isPlantability2026 } from "@/utils/plantability2026"
 import { getTerraDrawBeforeId } from "@/utils/mapTerraDraw"
 import {
   buildDataLayer,
@@ -100,8 +101,8 @@ export const useDataLayer = ({
   const rasterHour = ref<Hour>(DEFAULT_HOUR)
 
   const tileClickHandlers: Record<string, (e: any) => void> = {}
-  let heightMapClickHandler: ((e: any) => void) | null = null
-  let heightMapZoomHandler: (() => void) | null = null
+  let pointClickHandler: ((e: any) => void) | null = null
+  const pointPins = new WeakMap<Map, Marker>()
 
   const currentGeoLevel = () => DataTypeToGeolevel[selectedDataType.value]
 
@@ -183,30 +184,51 @@ export const useDataLayer = ({
     }
   }
 
-  const setupClickEventOnTile = (map: Map, datatype: DataType, geolevel: GeoLevel) => {
-    if (heightMapClickHandler) {
-      map.off("click", heightMapClickHandler)
-      heightMapClickHandler = null
-    }
-    if (heightMapZoomHandler) {
-      map.off("zoom", heightMapZoomHandler)
-      heightMapZoomHandler = null
-    }
-    if (datatype === DataType.VEGESTRATE && showVegestrateHeight.value) {
-      heightMapClickHandler = async (e: any) => {
-        if (selectionMode.value !== SelectionMode.POINT) return
-        clickCoordinates.value = { lat: e.lngLat.lat, lng: e.lngLat.lng }
-        drawClickMarker(map, e.lngLat.lat, e.lngLat.lng, "cross", false)
-        vegetationHeightAtPoint.value = await getVegetationHeightAtPoint(e.lngLat.lat, e.lngLat.lng)
-      }
-      map.on("click", heightMapClickHandler)
+  const drawPointPin = (map: Map, lat: number, lng: number) => {
+    const pin = pointPins.get(map) ?? createPointPin()
+    pointPins.set(map, pin)
+    pin.setLngLat([lng, lat]).addTo(map)
+  }
 
-      heightMapZoomHandler = () => {
-        if (!hasClickMarker(map)) return
-        const { lat, lng } = clickCoordinates.value
-        drawClickMarker(map, lat, lng, "cross", false)
+  /** What a click does on the layers read from a raster, which have no tile feature to select. */
+  const pointClickAction = (
+    datatype: DataType
+  ): ((lat: number, lng: number) => Promise<void>) | undefined => {
+    if (datatype === DataType.VEGESTRATE && showVegestrateHeight.value) {
+      return async (lat, lng) => {
+        vegetationHeightAtPoint.value = await getVegetationHeightAtPoint(lat, lng)
       }
-      map.on("zoom", heightMapZoomHandler)
+    }
+    if (isPlantability2026(datatype)) {
+      return async (lat, lng) => {
+        await contextData.setData(
+          `${lat},${lng}`,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          lat,
+          lng
+        )
+      }
+    }
+  }
+
+  const setupClickEventOnTile = (map: Map, datatype: DataType, geolevel: GeoLevel) => {
+    if (pointClickHandler) {
+      map.off("click", pointClickHandler)
+      pointClickHandler = null
+    }
+    const pointAction = pointClickAction(datatype)
+    if (pointAction) {
+      pointClickHandler = async (e: any) => {
+        if (selectionMode.value !== SelectionMode.POINT) return
+        const { lat, lng } = e.lngLat
+        clickCoordinates.value = { lat, lng }
+        drawPointPin(map, lat, lng)
+        await pointAction(lat, lng)
+      }
+      map.on("click", pointClickHandler)
       return
     }
     const layerId = getLayerId(datatype, geolevel)
@@ -286,6 +308,7 @@ export const useDataLayer = ({
   /** Remove the layer and source of a data type, with the click marker and the selection highlight. */
   const removeDataLayer = (map: Map, datatype: DataType) => {
     removeClickMarker(map)
+    pointPins.get(map)?.remove()
     clearSelectionHighlight(map)
     const geolevel = DataTypeToGeolevel[datatype]
     removeLayersAndSources(map, [getLayerId(datatype, geolevel)], [getSourceId(datatype, geolevel)])

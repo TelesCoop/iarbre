@@ -282,6 +282,7 @@ REST_FRAMEWORK = {
     # See api/throttling.py
     "DEFAULT_THROTTLE_RATES": {
         "writes": "10/minute",
+        "details_password": "10/minute",
         "polygon": "30/minute",
         "pdf_export_burst": "2/minute",
         "pdf_export_sustained": "20/hour",
@@ -405,6 +406,10 @@ HTTP_CACHE_PROXY_TTL = config.getint("http_cache.proxy_ttl", 60 * 60 * 24 * 30)
 
 PDF_EXPORT_FRONTEND_URL = config.getstr("pdf_export.frontend_url", "")
 PDF_EXPORT_TIMEOUT_S = config.getint("pdf_export.timeout_s", 5)
+
+PLANTABILITY_2026_DETAILS_PASSWORD = config.getstr(
+    "plantability_2026.details_password", ""
+)
 
 CACHES = {
     "default": {

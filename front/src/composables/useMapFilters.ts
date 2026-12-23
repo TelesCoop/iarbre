@@ -4,7 +4,8 @@ import type { FilterSpecification, Map } from "maplibre-gl"
 import { getLayerId } from "@/utils/mapIds"
 import { calculateMixedIndice } from "@/utils/plantability_vulnerability"
 import { BIOSPHERE_INTEGRITY_ALL_RANGES } from "@/utils/biosphere_functional_integrity"
-import { HOURLY_RASTERS, buildColorRamp } from "@/utils/hourlyRaster"
+import { buildColorRamp } from "@/utils/hourlyRaster"
+import { rasterClasses } from "@/utils/plantability2026"
 import { toggleValue } from "@/utils/array"
 
 interface MapFiltersContext {
@@ -74,9 +75,9 @@ export function useMapFilters({
   const applyFilters = () => {
     const dataType = selectedDataType.value
     const layerId = getLayerId(dataType, DataTypeToGeolevel[dataType])
-    const hourlyRaster = HOURLY_RASTERS[dataType]
-    if (hourlyRaster) {
-      const ramp = buildColorRamp(hourlyRaster.classes, filteredValues.value as number[])
+    const classes = rasterClasses(dataType)
+    if (classes) {
+      const ramp = buildColorRamp(classes, filteredValues.value as number[])
       mapInstances().forEach((map) => map.setPaintProperty(layerId, "color-relief-color", ramp))
       return
     }

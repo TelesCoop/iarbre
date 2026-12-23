@@ -11,6 +11,15 @@ describe("Map legends", () => {
     cy.mount(PlantabilityLegend)
     cy.contains("Plantable")
     cy.contains("Non plantable")
+    cy.window().then(() => {
+      useMapStore().selectedDataType = DataType.PLANTABILITY
+    })
+    cy.get('[data-score="0"]').should("have.class", "bg-scale-0")
+    cy.window().then(() => {
+      useMapStore().selectedDataType = DataType.PLANTABILITY_2026_1M
+    })
+    cy.get('[data-score="0"]').should("have.class", "bg-scale-0-2026")
+    cy.get('[data-score="2"]').should("have.class", "bg-scale-2")
   })
 
   it("renders correctly vulnerability legend", () => {

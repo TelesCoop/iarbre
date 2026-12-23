@@ -3,7 +3,7 @@ import type {
   DataDrivenPropertyValueSpecification,
   SourceSpecification
 } from "maplibre-gl"
-import { getPublicApiUrl } from "@/api"
+import { getAppApiUrl, getPublicApiUrl } from "@/api"
 import { MIN_ZOOM } from "@/utils/constants"
 import { DataType, GeoLevel } from "@/utils/enum"
 import { VULNERABILITY_COLOR_MAP, VulnerabilityMode } from "@/utils/vulnerability"
@@ -30,6 +30,11 @@ import {
   type Hour,
   type HourlyRaster
 } from "@/utils/hourlyRaster"
+import {
+  PLANTABILITY_2026_GRIDS,
+  plantability2026TileUrl,
+  rasterClasses
+} from "@/utils/plantability2026"
 
 /** Display settings the main data layer and its source depend on. */
 export interface DataLayerOptions {
@@ -106,18 +111,15 @@ export const buildDataLayer = (
   sourceId: string,
   options: DataLayerOptions
 ): AddLayerObject => {
-  const hourlyRaster = HOURLY_RASTERS[datatype]
-  if (hourlyRaster) {
+  const classes = rasterClasses(datatype)
+  if (classes) {
     return {
       id: layerId,
       type: "color-relief",
       source: sourceId,
       paint: {
         "color-relief-opacity": HOURLY_RASTER_OPACITY,
-        "color-relief-color": buildColorRamp(
-          hourlyRaster.classes,
-          options.filteredValues as number[]
-        ),
+        "color-relief-color": buildColorRamp(classes, options.filteredValues as number[]),
         resampling: "nearest"
       }
     }
@@ -177,12 +179,15 @@ export const buildDataSource = (
   geolevel: GeoLevel,
   options: DataLayerOptions
 ): SourceSpecification => {
+  const plantability2026Grid = PLANTABILITY_2026_GRIDS[datatype]
   const hourlyRaster = HOURLY_RASTERS[datatype]
-  const rasterTileUrl = hourlyRaster
-    ? hourlyRasterTileUrl(hourlyRaster, options)
-    : isVegestrateHeight(datatype, options)
-      ? `${getPublicApiUrl()}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`
-      : null
+  const rasterTileUrl = plantability2026Grid
+    ? plantability2026TileUrl(getAppApiUrl(), plantability2026Grid)
+    : hourlyRaster
+      ? hourlyRasterTileUrl(hourlyRaster, options)
+      : isVegestrateHeight(datatype, options)
+        ? `${getPublicApiUrl()}/tiles/vegetation-height/{z}/{x}/{y}.png?kind=raw`
+        : null
 
   if (rasterTileUrl) {
     return {

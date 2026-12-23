@@ -42,6 +42,9 @@ client_secret= {{ vault_github_oauth_client_secret }}
 [media]
 media_root={{backend_media_path}}
 
+[plantability_2026]
+details_password={{ vault_plantability_2026_details_password | default('') }}
+
 [http_cache]
 # How long nginx keeps API responses, in seconds.
 proxy_ttl={{ http_cache_proxy_ttl }}

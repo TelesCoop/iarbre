@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { buildMapDisplayQuery, parseMapDisplayState } from "@/utils/mapUrlState"
+import { DEFAULT_MAP_STYLE } from "@/utils/constants"
 import {
   DataType,
   MapStyle,
@@ -13,7 +14,7 @@ describe("parseMapDisplayState", () => {
   it("returns the default display when the query is empty", () => {
     expect(parseMapDisplayState({}, DataType.PLANTABILITY)).toEqual({
       filters: [],
-      mapStyle: MapStyle.OSM,
+      mapStyle: DEFAULT_MAP_STYLE,
       overlayLayers: []
     })
   })
@@ -21,7 +22,7 @@ describe("parseMapDisplayState", () => {
   it("ignores a basemap the background selector does not offer", () => {
     const state = parseMapDisplayState({ basemap: "cadastre" }, DataType.PLANTABILITY)
 
-    expect(state.mapStyle).toBe(MapStyle.OSM)
+    expect(state.mapStyle).toBe(DEFAULT_MAP_STYLE)
   })
 
   it("drops unknown overlay layers", () => {
@@ -86,13 +87,13 @@ describe("parseMapDisplayState", () => {
 describe("buildMapDisplayQuery", () => {
   it("omits everything for the default display", () => {
     expect(
-      buildMapDisplayQuery({ filters: [], mapStyle: MapStyle.OSM, overlayLayers: [] })
+      buildMapDisplayQuery({ filters: [], mapStyle: DEFAULT_MAP_STYLE, overlayLayers: [] })
     ).toEqual({})
   })
 
   it("writes the filters as a comma-separated list", () => {
     expect(
-      buildMapDisplayQuery({ filters: [2, 4], mapStyle: MapStyle.OSM, overlayLayers: [] })
+      buildMapDisplayQuery({ filters: [2, 4], mapStyle: DEFAULT_MAP_STYLE, overlayLayers: [] })
     ).toEqual({ filters: "2,4" })
   })
 
@@ -100,7 +101,7 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({
         filters: ["Entre 0% et 12%", "Entre 87% et 100%"],
-        mapStyle: MapStyle.OSM,
+        mapStyle: DEFAULT_MAP_STYLE,
         overlayLayers: []
       })
     ).toEqual({ filters: "0-12,87-100" })
@@ -120,7 +121,7 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({
         filters: [],
-        mapStyle: MapStyle.OSM,
+        mapStyle: DEFAULT_MAP_STYLE,
         overlayLayers: [],
         publicBuildingCategories: ALL_PUBLIC_BUILDING_CATEGORIES
       })
@@ -131,7 +132,7 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({
         filters: [],
-        mapStyle: MapStyle.OSM,
+        mapStyle: DEFAULT_MAP_STYLE,
         overlayLayers: [OverlayLayer.PUBLIC_BUILDINGS],
         publicBuildingCategories: [
           PublicBuildingCategory.SANTE,
@@ -145,7 +146,7 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({
         filters: [],
-        mapStyle: MapStyle.OSM,
+        mapStyle: DEFAULT_MAP_STYLE,
         overlayLayers: [OverlayLayer.QPV],
         publicBuildingCategories: [PublicBuildingCategory.SANTE]
       })
@@ -155,7 +156,7 @@ describe("buildMapDisplayQuery", () => {
   it("writes an empty value when no public building category is selected", () => {
     const state = {
       filters: [],
-      mapStyle: MapStyle.OSM,
+      mapStyle: DEFAULT_MAP_STYLE,
       overlayLayers: [OverlayLayer.PUBLIC_BUILDINGS],
       publicBuildingCategories: []
     }
@@ -167,7 +168,7 @@ describe("buildMapDisplayQuery", () => {
   it("writes the selected networks when the networks layer is visible", () => {
     const state = {
       filters: [],
-      mapStyle: MapStyle.OSM,
+      mapStyle: DEFAULT_MAP_STYLE,
       overlayLayers: [OverlayLayer.NETWORKS],
       networks: [Network.RCU, Network.GAZ]
     }
@@ -183,7 +184,7 @@ describe("buildMapDisplayQuery", () => {
     expect(
       buildMapDisplayQuery({
         filters: [],
-        mapStyle: MapStyle.OSM,
+        mapStyle: DEFAULT_MAP_STYLE,
         overlayLayers: [],
         networks: [Network.GAZ]
       })

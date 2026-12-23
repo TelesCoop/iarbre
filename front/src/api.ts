@@ -80,13 +80,14 @@ async function apiRequestWithCsrfToken<Type>(
 async function apiGet<Type>(
   baseUrl: string,
   path: string,
-  onErrorMessage: string = ""
+  onErrorMessage: string = "",
+  extraHeaders: MyHeaders = {}
 ): Promise<{ data: Type | undefined; error: unknown }> {
   try {
     const response = await fetch(`${baseUrl}/${path}`, {
       method: "GET",
       credentials: "include",
-      headers: getHeaders()
+      headers: { ...getHeaders(), ...extraHeaders }
     })
     const data = await response.json()
     if (response.status >= 400) {
@@ -114,6 +115,10 @@ export async function useAppApiPost<Type>(path: string, payload = {}, onErrorMes
   return apiRequestWithCsrfToken<Type>(getAppApiUrl(), path, "POST", payload, onErrorMessage)
 }
 
-export async function useAppApiGet<Type>(path: string, onErrorMessage: string = "") {
-  return apiGet<Type>(getAppApiUrl(), path, onErrorMessage)
+export async function useAppApiGet<Type>(
+  path: string,
+  onErrorMessage: string = "",
+  extraHeaders: MyHeaders = {}
+) {
+  return apiGet<Type>(getAppApiUrl(), path, onErrorMessage, extraHeaders)
 }

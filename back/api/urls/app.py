@@ -11,6 +11,8 @@ from api.views import (
     DashboardExportScopeView,
     FeedbackView,
     OrthophotoTileView,
+    Plantability2026PointView,
+    Plantability2026TileView,
     ShortLinkCreateView,
     ShortLinkDetailView,
     TileDetailsView,
@@ -22,6 +24,17 @@ urlpatterns = [
         "orthophoto/<int:z>/<int:x>/<int:y>.png",
         OrthophotoTileView.as_view(),
         name="orthophoto-tile",
+    ),
+    # Before "tiles/<datatype>/<id>/", which would match "value".
+    path(
+        "tiles/plantability-2026/value/",
+        Plantability2026PointView.as_view(),
+        name="plantability-2026-value",
+    ),
+    path(
+        "tiles/plantability-2026/<int:z>/<int:x>/<int:y>.png",
+        Plantability2026TileView.as_view(),
+        name="plantability-2026-tile",
     ),
     # ``id`` is a database key that changes on every data import.
     path(

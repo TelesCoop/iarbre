@@ -3,7 +3,7 @@ import { defineStore } from "pinia"
 import { Map } from "maplibre-gl"
 import { useMapFilters } from "@/composables/useMapFilters"
 import { useContextData } from "@/composables/useContextData"
-import { MAX_ZOOM, MIN_ZOOM, DEFAULT_MAP_STYLE } from "@/utils/constants"
+import { MIN_ZOOM, DEFAULT_DATA_TYPE, DEFAULT_MAP_STYLE } from "@/utils/constants"
 import { DataType, MapStyle, DataTypeToGeolevel } from "@/utils/enum"
 import { loadMapStyle } from "@/utils/mapStyleOptions"
 import { VulnerabilityMode as VulnerabilityModeType } from "@/utils/vulnerability"
@@ -13,6 +13,7 @@ import {
   toDetailFilters
 } from "@/utils/biosphere_functional_integrity"
 import { getLayerId, getSourceId } from "@/utils/mapIds"
+import { maxZoomFor } from "@/utils/plantability2026"
 import { keepTerraDrawLayers } from "@/utils/mapTerraDraw"
 import { createMapControls } from "@/utils/mapControls"
 import type { MapDisplayState } from "@/types/map"
@@ -24,7 +25,7 @@ export const useMapStore = defineStore("map", () => {
   const mapInstancesByIds = ref<Record<string, Map>>({})
   const mapInstances = () => Object.values(mapInstancesByIds.value)
   const getMainMap = (): Map | undefined => mapInstancesByIds.value["default"]
-  const selectedDataType = ref<DataType>(DataType.PLANTABILITY)
+  const selectedDataType = ref<DataType>(DEFAULT_DATA_TYPE)
   const selectedMapStyle = ref<MapStyle>(DEFAULT_MAP_STYLE)
   const vulnerabilityMode = ref<VulnerabilityModeType>(VulnerabilityModeType.DAY)
   const currentZoom = ref<number>(14)
@@ -131,7 +132,10 @@ export const useMapStore = defineStore("map", () => {
     clearAllFilters()
     contextData.removeData()
     resetDataSelection()
-    rebuildMaps((map) => removeDataLayer(map, previousDataType))
+    rebuildMaps((map) => {
+      removeDataLayer(map, previousDataType)
+      map.setMaxZoom(maxZoomFor(datatype))
+    })
     recalculateShapeSelection()
   }
 
@@ -169,7 +173,7 @@ export const useMapStore = defineStore("map", () => {
       new Map({
         container: mapId,
         style: loadMapStyle(mapStyle),
-        maxZoom: MAX_ZOOM,
+        maxZoom: maxZoomFor(initialDatatype),
         minZoom: MIN_ZOOM,
         attributionControl: false
       })

@@ -107,8 +107,18 @@ export interface PlantabilityLandUse {
   [PlantabilityLandUseKeys.AUTO_PARTAGE]?: number
 }
 
+export interface PlantabilityFactorDetail {
+  name: string
+  weight: number
+  coverage: number
+  contribution: number
+  blocking: boolean
+}
+
 export interface PlantabilityDataDetails {
   top5LandUse: PlantabilityLandUse
+  factors?: PlantabilityFactorDetail[]
+  rawScore?: number
 }
 
 export interface PlantabilityData {

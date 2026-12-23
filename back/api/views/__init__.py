@@ -19,6 +19,10 @@ from .dashboard import (  # noqa: F401
     DashboardView,
 )
 from .geoservices import IArbreWFSView, IArbreWMSView, RasterDownloadView  # noqa: F401
+from .plantability_2026_views import (  # noqa: F401
+    Plantability2026PointView,
+    Plantability2026TileView,
+)
 from .reference import (  # noqa: F401
     CityBoundaryView,
     CityView,
