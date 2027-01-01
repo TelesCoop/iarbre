@@ -281,12 +281,12 @@ jobs:
         run: npm ci && npx allow-scripts
         working-directory: ./front
       - name: Download component and e2e coverage
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: coverage-cypress-*
           path: front/.nyc_cypress
       - name: Download vitest coverage
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: coverage-vitest
           path: front/coverage-vitest
